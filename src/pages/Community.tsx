@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { BundleChecklist, bundleDone } from "../components/BundleChecklist.tsx";
+import { BundleChecklist, useBundleProgress } from "../components/BundleChecklist.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Check, Loading, PageTitle, Panel, RefLink } from "../components/ui.tsx";
-import { useCompanion, useEntries } from "../lib/store.tsx";
+import { useBundles, useCompanion } from "../lib/store.tsx";
 
 const ROOMS = ["Crafts Room", "Pantry", "Fish Tank", "Boiler Room", "Bulletin Board", "Vault", "Abandoned Joja Mart"];
 
 export function Community() {
-  const { documents } = useCompanion();
+  const { game, farmBundles } = useCompanion();
+  const { done } = useBundleProgress();
   const [hideDone, setHideDone] = useState(false);
-  const bundles = useEntries("bundle");
+  const bundles = useBundles();
   if (!bundles) return <Loading />;
-  const done = (bundle: (typeof bundles)[number]) => bundleDone(bundle, documents.bundleProgress);
   return (
     <div className="flex flex-col gap-3">
       <PageTitle aside={<span>{bundles.filter(done).length} of {bundles.length} bundles</span>}>Community Center</PageTitle>
       <p className="text-[0.9em] text-ink-soft">
-        Standard bundles. Tick what you have donated; farms created with remixed bundles ask for other items.
+        {farmBundles
+          ? `Read from ${game.snapshot?.farm ? `${game.snapshot.farm} Farm's` : "your"} latest save. Tick what you donate today; the save catches up when you sleep.`
+          : "Standard bundles. Tick what you have donated; farms created with remixed bundles ask for other items."}
       </p>
       <Check label="Hide finished bundles" checked={hideDone} onChange={setHideDone} />
       {ROOMS.map((room) => {

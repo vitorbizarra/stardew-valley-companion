@@ -133,11 +133,16 @@ export function Choice<T extends string | number>({ label, value, options, onCha
   );
 }
 
-export function Check({ label, checked, onChange }: { label: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
+export function Check({ label, checked, disabled = false, onChange }: {
+  label: ReactNode;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 py-0.5">
+    <label className={`flex items-center gap-2 py-0.5 ${disabled ? "" : "cursor-pointer"}`}>
       <input
-        type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
+        type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)}
         className="size-5 shrink-0 accent-leaf"
       />
       {label}

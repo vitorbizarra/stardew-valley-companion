@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { api } from "../lib/api.ts";
 import type { SearchHit } from "../lib/api.ts";
+import { bundleMatches } from "../lib/bundles.ts";
 import { useCompanion } from "../lib/store.tsx";
 import { KIND_LABELS, Slot } from "./ui.tsx";
 
 export function SearchPalette({ onClose }: { onClose: () => void }) {
-  const { openEntry, reportError } = useCompanion();
+  const { openEntry, reportError, farmBundles } = useCompanion();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [active, setActive] = useState(0);
@@ -17,11 +18,15 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
     // Local and fast enough to run on every keystroke.
     api.search(query).then((found) => {
       if (!current) return;
-      setHits(found);
+      // The index holds the standard bundles; show the farm's own instead.
+      const own = farmBundles?.filter((b) => bundleMatches(b, query));
+      const kept = own ? found.filter((h) => h.kind !== "bundle" || own.some((b) => b.id === h.id && b.name === h.name)) : found;
+      const added = own?.filter((b) => !kept.some((h) => h.id === b.id)) ?? [];
+      setHits([...kept, ...added]);
       setActive(0);
     }, reportError);
     return () => { current = false; };
-  }, [query, reportError]);
+  }, [query, farmBundles, reportError]);
 
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView({ block: "nearest" });

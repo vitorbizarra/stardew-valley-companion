@@ -6,6 +6,7 @@ import { ASSETS } from "../import/assets.ts";
 import { transform } from "../import/transform.ts";
 import { api } from "./api.ts";
 import type { GameState, KnowledgeStatus, PlayerDocuments, Settings } from "./api.ts";
+import { bundleItemIds, farmBundles } from "./bundles.ts";
 import { noticesFor } from "./notices.ts";
 import type { CalendarData, Notice } from "./notices.ts";
 import type { Entry, EntryOf, GameDate, Kind } from "./types.ts";
@@ -36,6 +37,8 @@ interface Companion {
   notices: Notice[];
   dismissNotice: (id: string) => void;
   calendar: CalendarData;
+  /** The bundles of the farm being followed, or null without a save. */
+  farmBundles: EntryOf<"bundle">[] | null;
   knowledge: KnowledgeStatus | null;
   /** Grows after each import, so views reload their entries. */
   revision: number;
@@ -131,6 +134,20 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     return () => { current = false; };
   }, [revision, reportError]);
 
+  const savedBundles = game.snapshot?.bundles;
+  const [ownBundles, setOwnBundles] = useState<EntryOf<"bundle">[] | null>(null);
+  useEffect(() => {
+    if (!savedBundles?.length) {
+      setOwnBundles(null);
+      return;
+    }
+    let current = true;
+    api.getEntries(bundleItemIds(savedBundles)).then((items) => {
+      if (current) setOwnBundles(farmBundles(savedBundles, items));
+    }, reportError);
+    return () => { current = false; };
+  }, [savedBundles, revision, reportError]);
+
   const refreshKnowledge = useCallback(async () => {
     try {
       setKnowledge(await api.knowledgeStatus());
@@ -220,7 +237,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     <CompanionContext
       value={{
         game, date, settings, updateSettings, setManualDate, documents, updateDocument, togglePin, notices, dismissNotice,
-        calendar, knowledge, revision, importing, importGame, refreshKnowledge,
+        calendar, farmBundles: ownBundles, knowledge, revision, importing, importGame, refreshKnowledge,
         route: history.at(-1)!, canGoBack: history.length > 1, goTo, openEntry, goBack,
         error, reportError, clearError,
       }}
@@ -256,9 +273,15 @@ export function useEntries<K extends Kind>(...kinds: K[]): EntryOf<K>[] | null {
   return entries;
 }
 
+/** The followed farm's bundles, or the standard ones; null while loading. */
+export function useBundles(): EntryOf<"bundle">[] | null {
+  const standard = useEntries("bundle");
+  return useCompanion().farmBundles ?? standard;
+}
+
 /** Entries by id, in the order given. Unknown ids are skipped. */
 export function useEntriesById(ids: string[]): Entry[] | null {
-  const { revision, reportError } = useCompanion();
+  const { revision, reportError, farmBundles: own } = useCompanion();
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const key = JSON.stringify(ids);
   useEffect(() => {
@@ -266,10 +289,10 @@ export function useEntriesById(ids: string[]): Entry[] | null {
     const wanted = JSON.parse(key) as string[];
     api.getEntries(wanted).then((found) => {
       if (!current) return;
-      const byId = new Map(found.map((entry) => [entry.id, entry]));
+      const byId = new Map([...found, ...(own ?? [])].map((entry) => [entry.id, entry]));
       setEntries(wanted.flatMap((id) => byId.get(id) ?? []));
     }, (error: unknown) => { if (current) reportError(error); });
     return () => { current = false; };
-  }, [key, revision, reportError]);
+  }, [key, own, revision, reportError]);
   return entries;
 }

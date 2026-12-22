@@ -45,7 +45,7 @@ function Details({ entry }: { entry: Entry }) {
         {entry.data.reward && <Panel title="Reward"><RefList refs={[entry.data.reward]} /></Panel>}
       </>
     );
-    default: return <ItemDetails data={entry.data} />;
+    default: return <ItemDetails id={entry.id} data={entry.data} />;
   }
 }
 
@@ -159,7 +159,10 @@ function LocationDetails({ location }: { location: EntryOf<"location"> }) {
   );
 }
 
-function ItemDetails({ data }: { data: ItemData }) {
+function ItemDetails({ id, data }: { id: string; data: ItemData }) {
+  const { farmBundles } = useCompanion();
+  const bundles = farmBundles?.filter((b) => b.data.items.some((i) => i.id === id)).map((b) => ({ id: b.id, name: b.name }))
+    ?? data.bundles;
   const { fish, crop, recipe } = data;
   return (
     <>
@@ -210,7 +213,7 @@ function ItemDetails({ data }: { data: ItemData }) {
       )}
       {!fish && <Sources sources={data.sources} />}
       <RefPanel title="Used in" refs={data.usedIn} />
-      <RefPanel title="Bundles" refs={data.bundles} />
+      <RefPanel title="Bundles" refs={bundles} />
       <RefPanel title="Loved by" refs={data.lovedBy} />
     </>
   );

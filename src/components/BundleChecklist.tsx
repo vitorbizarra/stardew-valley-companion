@@ -2,27 +2,45 @@ import { useCompanion } from "../lib/store.tsx";
 import type { EntryOf } from "../lib/types.ts";
 import { Check, RefLink, SeasonTags, Sprite } from "./ui.tsx";
 
-const slotKey = (bundleId: string, index: number) => `${bundleId}#${index}`;
+type Bundle = EntryOf<"bundle">;
 
-export const bundleDone = (bundle: EntryOf<"bundle">, progress: string[]): boolean =>
-  bundle.data.items.filter((_, i) => progress.includes(slotKey(bundle.id, i))).length >= bundle.data.needed;
+/** Donations: what the save says, plus what the player ticked since. */
+export function useBundleProgress() {
+  const { game, documents, updateDocument } = useCompanion();
+  const snapshot = game.snapshot;
+  const saved = new Map(snapshot?.bundles.map((b) => [`bundle:${b.key}`, b.donated]));
+  // Farms can ask for different items in the same slot, so each keeps its own ticks.
+  const scope = saved.size > 0 && snapshot?.saveId ? `${snapshot.saveId}/` : "";
+  const slotKey = (bundle: Bundle, index: number) => `${scope}${bundle.id}#${index}`;
 
-export function BundleChecklist({ bundle }: { bundle: EntryOf<"bundle"> }) {
-  const { documents, updateDocument, date } = useCompanion();
+  const inSave = (bundle: Bundle, index: number) => saved.get(bundle.id)?.[index] ?? false;
+  const donated = (bundle: Bundle, index: number) =>
+    inSave(bundle, index) || documents.bundleProgress.includes(slotKey(bundle, index));
+  const done = (bundle: Bundle) => bundle.data.items.filter((_, i) => donated(bundle, i)).length >= bundle.data.needed;
+  const tick = (bundle: Bundle, index: number, on: boolean) => {
+    const key = slotKey(bundle, index);
+    updateDocument("bundleProgress", (all) => (on ? [...all, key] : all.filter((k) => k !== key)));
+  };
+  return { inSave, donated, done, tick };
+}
+
+export function BundleChecklist({ bundle }: { bundle: Bundle }) {
+  const { date } = useCompanion();
+  const { inSave, donated, tick } = useBundleProgress();
   const { items, needed } = bundle.data;
   return (
     <div>
       {needed < items.length && <p className="text-[0.9em] text-ink-soft">Any {needed} of these:</p>}
       <ul>
         {items.map((item, i) => {
-          const key = slotKey(bundle.id, i);
           const outOfSeason = date !== null && item.seasons.length > 0 && !item.seasons.includes(date.season);
           return (
-            <li key={key} className="flex items-center gap-2">
+            <li key={i} className="flex items-center gap-2">
               <Check
                 label={<span className="sr-only">{item.name} donated</span>}
-                checked={documents.bundleProgress.includes(key)}
-                onChange={(on) => updateDocument("bundleProgress", (all) => (on ? [...all, key] : all.filter((k) => k !== key)))}
+                checked={donated(bundle, i)}
+                disabled={inSave(bundle, i)}
+                onChange={(on) => tick(bundle, i, on)}
               />
               {item.id && <Sprite id={item.id} size={22} />}
               <span className="flex-1"><RefLink to={item} />{item.quality && ` (${item.quality} quality)`}</span>
