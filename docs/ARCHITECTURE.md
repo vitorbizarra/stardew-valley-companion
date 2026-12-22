@@ -41,7 +41,7 @@ entries that replace the standard ones with the same id. Ticks made by hand are 
 
 ### Where the encyclopedia comes from
 
-The repository ships no game art or prose. `resources/seed.json` (and `seed.pt-BR.json`) holds facts (names, prices, dates,
+The repository ships no game art or prose, apart from the README's screenshots. `resources/seed.json` (and `seed.pt-BR.json`) holds facts (names, prices, dates,
 places) plus descriptions written for this app, so everything works without the game installed.
 When the game is found, the app imports portraits, sprites and item descriptions from the player's
 own copy, read-only, and repeats that after a game update.
