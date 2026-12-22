@@ -1,3 +1,4 @@
+import { t, tData } from "../i18n/index.ts";
 import { useCompanion } from "../lib/store.tsx";
 import type { EntryOf } from "../lib/types.ts";
 import { Check, RefLink, SeasonTags, Sprite } from "./ui.tsx";
@@ -30,20 +31,20 @@ export function BundleChecklist({ bundle }: { bundle: Bundle }) {
   const { items, needed } = bundle.data;
   return (
     <div>
-      {needed < items.length && <p className="text-[0.9em] text-ink-soft">Any {needed} of these:</p>}
+      {needed < items.length && <p className="text-[0.9em] text-ink-soft">{t("Any {count} of these:", { count: needed })}</p>}
       <ul>
         {items.map((item, i) => {
           const outOfSeason = date !== null && item.seasons.length > 0 && !item.seasons.includes(date.season);
           return (
             <li key={i} className="flex items-center gap-2">
               <Check
-                label={<span className="sr-only">{item.name} donated</span>}
+                label={<span className="sr-only">{t("{item} donated", { item: item.name })}</span>}
                 checked={donated(bundle, i)}
                 disabled={inSave(bundle, i)}
                 onChange={(on) => tick(bundle, i, on)}
               />
               {item.id && <Sprite id={item.id} size={22} />}
-              <span className="flex-1"><RefLink to={item} />{item.quality && ` (${item.quality} quality)`}</span>
+              <span className="flex-1"><RefLink to={item} />{item.quality && ` (${t("{quality} quality", { quality: tData(item.quality) })})`}</span>
               {outOfSeason && <SeasonTags seasons={item.seasons} />}
             </li>
           );

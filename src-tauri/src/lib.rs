@@ -10,9 +10,9 @@ use std::fs;
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, AppHandle, Manager, WebviewWindowBuilder, WindowEvent};
+use tauri::{App, AppHandle, Manager, WebviewWindowBuilder, WindowEvent, Wry};
 
-use db::{KnowledgeDb, PlayerDb};
+use db::{KnowledgeDb, Language, PlayerDb};
 use overlay::OverlayManager;
 use state::GameStateService;
 
@@ -68,7 +68,7 @@ fn setup(app: &mut App) -> error::Result<()> {
     let player = PlayerDb::open(&data_dir.join("player.db"))?;
     let settings = player.settings()?;
     app.manage(player);
-    app.manage(KnowledgeDb::open(&data_dir.join("knowledge.db"))?);
+    app.manage(KnowledgeDb::open(&data_dir.join("knowledge.db"), settings.language)?);
     app.manage(GameStateService::default());
     app.manage(OverlayManager::default());
 
@@ -86,16 +86,37 @@ fn setup(app: &mut App) -> error::Result<()> {
         .ok_or_else(|| error::AppError::msg("no window is configured"))?;
     WebviewWindowBuilder::from_config(&handle, &config)?.build()?;
 
-    build_tray(app)?;
+    build_tray(app, settings.language)?;
     overlay::apply_shortcuts(&handle, &settings);
     overlay::show(&handle)?;
     state::spawn_poller(handle);
     Ok(())
 }
 
-fn build_tray(app: &App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open companion", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+/// Kept to rename the tray's items when the language changes.
+struct TrayItems {
+    open: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+fn tray_labels(language: Language) -> (&'static str, &'static str) {
+    match language {
+        Language::English => ("Open companion", "Quit"),
+        Language::Portuguese => ("Abrir o companion", "Sair"),
+    }
+}
+
+fn label_tray(app: &AppHandle, language: Language) -> tauri::Result<()> {
+    let (open, quit) = tray_labels(language);
+    let items = app.state::<TrayItems>();
+    items.open.set_text(open)?;
+    items.quit.set_text(quit)
+}
+
+fn build_tray(app: &App, language: Language) -> tauri::Result<()> {
+    let (open_label, quit_label) = tray_labels(language);
+    let open = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
     let mut tray = TrayIconBuilder::new()
         .tooltip("Stardew Valley Companion")
         .menu(&Menu::with_items(app, &[&open, &quit])?)
@@ -119,6 +140,7 @@ fn build_tray(app: &App) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    app.manage(TrayItems { open, quit });
     Ok(())
 }
 

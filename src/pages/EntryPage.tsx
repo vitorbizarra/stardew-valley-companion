@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { BundleChecklist } from "../components/BundleChecklist.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Facts, KIND_LABELS, Loading, Panel, RefLink, RefList, SeasonTags, Slot, Tag } from "../components/ui.tsx";
+import { gold, t, tData } from "../i18n/index.ts";
+import type { Message } from "../i18n/index.ts";
 import { formatDay, formatSeasons, formatTime, routineFor } from "../lib/calendar.ts";
 import { useCompanion, useEntriesById } from "../lib/store.tsx";
 import type { Entry, EntryOf, ItemData, ItemSource, Ref } from "../lib/types.ts";
@@ -13,18 +15,18 @@ export function EntryPage({ id }: { id: string }) {
   const found = useEntriesById([id]);
   if (!found) return <Loading />;
   const entry = found[0];
-  if (!entry) return <p>This page is missing from the journal.</p>;
+  if (!entry) return <p>{t("This page is missing from the journal.")}</p>;
   const pinned = documents.pins.includes(id);
   return (
     <article className="flex flex-col gap-3">
       <header className="flex items-start gap-3">
         <Slot id={entry.id} kind={entry.kind} size={64} />
         <div className="min-w-0 flex-1">
-          <p className="text-[0.9em] text-ink-soft">{KIND_LABELS[entry.kind]}</p>
+          <p className="text-[0.9em] text-ink-soft">{t(KIND_LABELS[entry.kind])}</p>
           <h1 className="text-[1.5em]">{entry.name}</h1>
           <p>{entry.subtitle}</p>
         </div>
-        <button className={`btn px-1.5 ${pinned ? "btn-on" : ""}`} aria-pressed={pinned} title={pinned ? "Unpin" : "Pin to Today"} aria-label="Pin to Today" onClick={() => togglePin(id)}>
+        <button className={`btn px-1.5 ${pinned ? "btn-on" : ""}`} aria-pressed={pinned} title={t(pinned ? "Unpin" : "Pin to Today")} aria-label={t("Pin to Today")} onClick={() => togglePin(id)}>
           <Icon name="pin" accent="#fff6da" />
         </button>
       </header>
@@ -41,16 +43,16 @@ function Details({ entry }: { entry: Entry }) {
     case "location": return <LocationDetails location={entry} />;
     case "bundle": return (
       <>
-        <Panel title={entry.data.room}><BundleChecklist bundle={entry} /></Panel>
-        {entry.data.reward && <Panel title="Reward"><RefList refs={[entry.data.reward]} /></Panel>}
+        <Panel title={tData(entry.data.room)}><BundleChecklist bundle={entry} /></Panel>
+        {entry.data.reward && <Panel title={t("Reward")}><RefList refs={[entry.data.reward]} /></Panel>}
       </>
     );
     default: return <ItemDetails id={entry.id} data={entry.data} />;
   }
 }
 
-function RefPanel({ title, refs }: { title: string; refs: Ref[] }) {
-  return refs.length > 0 ? <Panel title={title}><RefList refs={refs} /></Panel> : null;
+function RefPanel({ title, refs }: { title: Message; refs: Ref[] }) {
+  return refs.length > 0 ? <Panel title={t(title)}><RefList refs={refs} /></Panel> : null;
 }
 
 function NpcDetails({ npc }: { npc: EntryOf<"npc"> }) {
@@ -61,15 +63,15 @@ function NpcDetails({ npc }: { npc: EntryOf<"npc"> }) {
     <>
       <Facts
         rows={[
-          ["Birthday", formatDay(data.birthday)],
-          ["Lives at", data.home && <RefLink to={data.home} />],
-          ["Romance", data.romance ? "Can be married" : "Friendship only"],
-          ["Family", data.family.length > 0 ? data.family.map((f) => (f.relation ? `${f.name} (${f.relation})` : f.name)).join(", ") : undefined],
+          [t("Birthday"), formatDay(data.birthday)],
+          [t("Lives at"), data.home && <RefLink to={data.home} />],
+          [t("Romance"), t(data.romance ? "Can be married" : "Friendship only")],
+          [t("Family"), data.family.length > 0 ? data.family.map((f) => (f.relation ? `${f.name} (${f.relation})` : f.name)).join(", ") : undefined],
         ]}
       />
       <RefPanel title="Loved gifts" refs={data.loves} />
       <RefPanel title="Liked gifts" refs={data.likes} />
-      <Panel title="Routine today">
+      <Panel title={t("Routine today")}>
         {routine ? (
           <>
             <ul>
@@ -80,21 +82,21 @@ function NpcDetails({ npc }: { npc: EntryOf<"npc"> }) {
               ))}
             </ul>
             <p className="mt-1 text-[0.9em] text-ink-soft">
-              Times are when {npc.name} sets off. Rain, festivals, friendship and story events can change this.
+              {t("Times are when {name} sets off. Rain, festivals, friendship and story events can change this.", { name: npc.name })}
             </p>
           </>
-        ) : <p>{data.home ? `${npc.name} usually stays at home.` : "No routine is known."}</p>}
+        ) : <p>{data.home ? t("{name} usually stays at home.", { name: npc.name }) : t("No routine is known.")}</p>}
       </Panel>
-      <Panel title="Friendship">
+      <Panel title={t("Friendship")}>
         <Facts
           rows={[
-            ["One heart", "250 points"],
-            ["Loved gift", "+80"],
-            ["Liked gift", "+45"],
-            ["Disliked gift", "−20"],
-            ["Hated gift", "−40"],
-            ["Talking", "+20 a day"],
-            ["Limits", "1 gift a day, 2 a week. Birthday gifts count 8 times and ignore the weekly limit"],
+            [t("One heart"), t("{points} points", { points: 250 })],
+            [t("Loved gift"), "+80"],
+            [t("Liked gift"), "+45"],
+            [t("Disliked gift"), "−20"],
+            [t("Hated gift"), "−40"],
+            [t("Talking"), t("+20 a day")],
+            [t("Limits"), t("1 gift a day, 2 a week. Birthday gifts count 8 times and ignore the weekly limit")],
           ]}
         />
       </Panel>
@@ -111,11 +113,11 @@ function EventDetails({ event }: { event: EntryOf<"event"> }) {
     <>
       <Facts
         rows={[
-          ["Where", place],
-          ["Hours", opens !== undefined && closes !== undefined ? `${formatTime(opens)} – ${formatTime(closes)}` : undefined],
+          [t("Where"), place],
+          [t("Hours"), opens !== undefined && closes !== undefined ? `${formatTime(opens)} – ${formatTime(closes)}` : undefined],
         ]}
       />
-      <Panel title="Good to know">
+      <Panel title={t("Good to know")}>
         <ul className="flex flex-col gap-1">{tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
       </Panel>
     </>
@@ -128,29 +130,29 @@ function LocationDetails({ location }: { location: EntryOf<"location"> }) {
   const stockNow = data.stock.filter((s) => !date || !s.seasons || s.seasons.includes(date.season));
   return (
     <>
-      <Facts rows={[["Region", data.region], ["Hours", data.hours], ["Closed", data.closed]]} />
+      <Facts rows={[[t("Region"), data.region], [t("Hours"), data.hours], [t("Closed"), data.closed]]} />
       {data.spot && knowledge?.source === "game" && (
         <button className="btn self-start text-[0.85em]" onClick={() => showOnMap(location.id)}>
-          <Icon name="map" size={16} /> Show on map
+          <Icon name="map" size={16} /> {t("Show on map")}
         </button>
       )}
       <RefPanel title="Lives here" refs={data.residents} />
       {stockNow.length > 0 && (
-        <Panel title={date ? "Sold this season" : "Sold here"}>
+        <Panel title={t(date ? "Sold this season" : "Sold here")}>
           <ul>
             {stockNow.map((line) => (
               <li key={line.item.id} className="flex justify-between gap-2">
                 <RefLink to={line.item} />
-                <span className="shrink-0">{line.trade ? <RefLink to={line.trade} /> : line.price !== undefined ? `${line.price}g` : "Price varies"}</span>
+                <span className="shrink-0">{line.trade ? <RefLink to={line.trade} /> : line.price !== undefined ? gold(line.price) : t("Price varies")}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-[0.9em] text-ink-soft">Some goods depend on the day, the year or your progress.</p>
+          <p className="mt-1 text-[0.9em] text-ink-soft">{t("Some goods depend on the day, the year or your progress.")}</p>
         </Panel>
       )}
-      <RefPanel title="Fish" refs={data.fish} />
+      <RefPanel title="Fish (plural)" refs={data.fish} />
       {data.forage.length > 0 && (
-        <Panel title="Foraging">
+        <Panel title={t("Foraging")}>
           <ul>
             {data.forage.map((line) => (
               <li key={line.item.id} className="flex justify-between gap-2">
@@ -173,34 +175,34 @@ function ItemDetails({ id, data }: { id: string; data: ItemData }) {
     <>
       <Facts
         rows={[
-          ["Sells for", data.price > 0 ? `${data.price}g` : undefined],
-          ["Energy", data.energy !== undefined ? `${data.energy > 0 ? "+" : ""}${data.energy}` : undefined],
-          ["Season", data.seasons.length > 0 ? <SeasonTags seasons={data.seasons} /> : undefined],
+          [t("Sells for"), data.price > 0 ? gold(data.price) : undefined],
+          [t("Energy"), data.energy !== undefined ? `${data.energy > 0 ? "+" : ""}${data.energy}` : undefined],
+          [t("Season"), data.seasons.length > 0 ? <SeasonTags seasons={data.seasons} /> : undefined],
         ]}
       />
       {crop && (
-        <Panel title="Growing">
+        <Panel title={t("Growing")}>
           <Facts
             rows={[
-              ["Seed", <RefLink key="seed" to={crop.seed} />],
-              ["Seed price", crop.seedPrice !== undefined ? `${crop.seedPrice}g` : undefined],
-              ["Grows in", `${crop.days} days`],
-              ["Regrows", crop.regrow ? `Every ${crop.regrow} days` : "No"],
-              ["Harvest", crop.yields > 1 ? `${crop.yields} per plant` : undefined],
-              ["Planted in", crop.indoorOnly ? "Garden pots indoors, all year" : formatSeasons(crop.seasons)],
+              [t("Seed"), <RefLink key="seed" to={crop.seed} />],
+              [t("Seed price"), crop.seedPrice !== undefined ? gold(crop.seedPrice) : undefined],
+              [t("Grows in"), t("{days} days", { days: crop.days })],
+              [t("Regrows"), crop.regrow ? t("Every {days} days", { days: crop.regrow }) : t("No")],
+              [t("Harvest"), crop.yields > 1 ? t("{count} per plant", { count: crop.yields }) : undefined],
+              [t("Planted in"), crop.indoorOnly ? t("Garden pots indoors, all year") : formatSeasons(crop.seasons)],
             ]}
           />
         </Panel>
       )}
       {fish && (
-        <Panel title="Fishing">
+        <Panel title={t("Fishing")}>
           <Facts
             rows={[
-              ["Hours", fish.trap ? undefined : fishHours(fish)],
-              ["Weather", fish.trap ? undefined : FISH_WEATHER[fish.weather]],
-              ["Difficulty", fish.difficulty !== undefined ? `${fish.difficulty} (${fish.behavior})` : undefined],
-              ["Level", fish.minLevel ? `Fishing ${fish.minLevel} or higher` : undefined],
-              ["Kind", fish.legendary ? "Legendary fish" : undefined],
+              [t("Hours"), fish.trap ? undefined : fishHours(fish)],
+              [t("Weather"), fish.trap ? undefined : t(FISH_WEATHER[fish.weather])],
+              [t("Difficulty"), fish.difficulty !== undefined ? `${fish.difficulty} (${tData(fish.behavior ?? "")})` : undefined],
+              [t("Level"), fish.minLevel ? t("Fishing {level} or higher", { level: fish.minLevel }) : undefined],
+              [t("Kind"), fish.legendary ? t("Legendary fish") : undefined],
             ]}
           />
           <ul className="mt-2">
@@ -211,9 +213,9 @@ function ItemDetails({ id, data }: { id: string; data: ItemData }) {
         </Panel>
       )}
       {recipe && (
-        <Panel title={recipe.cooking ? "Cooking recipe" : "Crafting recipe"} action={recipe.yields > 1 && <Tag>Makes {recipe.yields}</Tag>}>
+        <Panel title={t(recipe.cooking ? "Cooking recipe" : "Crafting recipe")} action={recipe.yields > 1 && <Tag>{t("Makes {count}", { count: recipe.yields })}</Tag>}>
           <RefList refs={recipe.ingredients} />
-          <p className="mt-2">Learn it: {recipe.unlock}</p>
+          <p className="mt-2">{t("Learn it: {how}", { how: recipe.unlock })}</p>
         </Panel>
       )}
       {!fish && <Sources sources={data.sources} />}
@@ -227,11 +229,11 @@ function ItemDetails({ id, data }: { id: string; data: ItemData }) {
 function Sources({ sources }: { sources: ItemSource[] }) {
   const monsters = sources.flatMap((s) => (s.type === "monster" ? [s.monster] : []));
   const lines = sources.filter((s) => s.type !== "monster").map(describeSource);
-  if (monsters.length > 0) lines.push(`Dropped by ${[...new Set(monsters)].join(", ")}`);
+  if (monsters.length > 0) lines.push(t("Dropped by {monsters}", { monsters: [...new Set(monsters)].join(", ") }));
   return (
-    <Panel title="Where to find it">
+    <Panel title={t("Where to find it")}>
       {lines.length === 0
-        ? <p>The game's data files do not say where this comes from.</p>
+        ? <p>{t("The game's data files do not say where this comes from.")}</p>
         : <ul>{lines.map((line, i) => <li key={i}>{line}</li>)}</ul>}
     </Panel>
   );
@@ -243,15 +245,15 @@ function describeSource(source: Exclude<ItemSource, { type: "monster" }>): React
       const when = source.seasons ? ` (${formatSeasons(source.seasons)})` : "";
       return (
         <Fragment>
-          {source.shop}{source.price !== undefined && `, ${source.price}g`}
-          {source.trade && <>, for <RefLink to={source.trade} /></>}{when}
+          {source.shop}{source.price !== undefined && `, ${gold(source.price)}`}
+          {source.trade && <>{t(", for ")}<RefLink to={source.trade} /></>}{when}
         </Fragment>
       );
     }
-    case "forage": return `Foraging: ${source.place}${source.seasons ? ` (${formatSeasons(source.seasons)})` : ""}`;
-    case "fishing": return `Fishing: ${source.place}`;
-    case "harvest": return <>Grown from <RefLink to={source.from} /></>;
-    case "craft": return "Made from a recipe";
+    case "forage": return `${t("Foraging: {place}", { place: source.place })}${source.seasons ? ` (${formatSeasons(source.seasons)})` : ""}`;
+    case "fishing": return t("Fishing: {place}", { place: source.place });
+    case "harvest": return <>{t("Grown from ")}<RefLink to={source.from} /></>;
+    case "craft": return t("Made from a recipe");
     case "note": return source.text;
   }
 }

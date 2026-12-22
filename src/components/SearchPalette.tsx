@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { t } from "../i18n/index.ts";
 import { api } from "../lib/api.ts";
 import type { SearchHit } from "../lib/api.ts";
 import { bundleMatches } from "../lib/bundles.ts";
@@ -53,16 +54,16 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   return (
     <div className="absolute inset-0 z-10 flex flex-col bg-ink/60 p-4 pt-14" onMouseDown={onClose}>
       <div
-        role="dialog" aria-label="Search" className="parchment flex max-h-full flex-col p-3"
+        role="dialog" aria-label={t("Search")} className="parchment flex max-h-full flex-col p-3"
         onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
       >
         <input
-          autoFocus className="field text-[1.15em]" placeholder="Search items, people, fish, places…"
-          role="combobox" aria-expanded={hits.length > 0} aria-controls="search-results" aria-label="Search the wiki"
+          autoFocus className="field text-[1.15em]" placeholder={t("Search items, people, fish, places…")}
+          role="combobox" aria-expanded={hits.length > 0} aria-controls="search-results" aria-label={t("Search the wiki")}
           aria-activedescendant={hits[active] ? `hit-${active}` : undefined}
           value={query} onChange={(e) => setQuery(e.target.value)}
         />
-        <ul id="search-results" ref={list} role="listbox" aria-label="Results" className="mt-2 min-h-0 overflow-y-auto">
+        <ul id="search-results" ref={list} role="listbox" aria-label={t("Results")} className="mt-2 min-h-0 overflow-y-auto">
           {hits.map((hit, i) => (
             <li
               key={hit.id} id={`hit-${i}`} role="option" aria-selected={i === active}
@@ -74,11 +75,11 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
                 <span className="block truncate">{hit.name}</span>
                 <span className="block truncate text-[0.85em] text-ink-soft">{hit.subtitle}</span>
               </span>
-              <span className="text-[0.85em] text-ink-soft">{KIND_LABELS[hit.kind]}</span>
+              <span className="text-[0.85em] text-ink-soft">{t(KIND_LABELS[hit.kind])}</span>
             </li>
           ))}
         </ul>
-        {query.trim() && hits.length === 0 && <p className="mt-2">Nothing found for “{query.trim()}”. Try fewer letters.</p>}
+        {query.trim() && hits.length === 0 && <p className="mt-2">{t("Nothing found for “{query}”. Try fewer letters.", { query: query.trim() })}</p>}
       </div>
     </div>
   );

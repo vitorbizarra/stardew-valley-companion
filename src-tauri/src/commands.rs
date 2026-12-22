@@ -7,7 +7,7 @@ use serde_json::Value;
 use tauri::{AppHandle, State};
 
 use crate::db::{
-    Entry, EntryInput, KnowledgeDb, KnowledgeMeta, PlayerDb, PlayerKey, SearchHit, Settings,
+    Entry, EntryInput, KnowledgeDb, KnowledgeMeta, Language, PlayerDb, PlayerKey, SearchHit, Settings,
     SourceMode, SpriteRef,
 };
 use crate::error::{AppError, Result};
@@ -64,13 +64,22 @@ pub fn get_settings(player: State<'_, PlayerDb>) -> Result<Settings> {
 }
 
 #[tauri::command]
-pub fn save_settings(app: AppHandle, player: State<'_, PlayerDb>, settings: Settings) -> Result<()> {
+pub fn save_settings(
+    app: AppHandle,
+    player: State<'_, PlayerDb>,
+    knowledge: State<'_, KnowledgeDb>,
+    settings: Settings,
+) -> Result<()> {
     let previous = player.settings()?;
     player.save_settings(&settings)?;
     if previous.toggle_shortcut != settings.toggle_shortcut
         || previous.click_through_shortcut != settings.click_through_shortcut
     {
         overlay::apply_shortcuts(&app, &settings);
+    }
+    if previous.language != settings.language {
+        knowledge.refresh_seed(settings.language)?;
+        crate::label_tray(&app, settings.language)?;
     }
     state::refresh_and_emit(&app)
 }
@@ -110,8 +119,11 @@ pub struct KnowledgeStatus {
     #[serde(flatten)]
     meta: KnowledgeMeta,
     game_path: Option<String>,
-    /// The game is installed and its data differs from what was last imported.
+    /// The game is installed and its data, or the language, differs from what
+    /// was last imported.
     import_available: bool,
+    /// The imported art is what this version of the app expects.
+    art_current: bool,
 }
 
 fn game_dir(player: &PlayerDb) -> Result<Option<std::path::PathBuf>> {
@@ -126,8 +138,11 @@ pub fn knowledge_status(
     let meta = knowledge.meta()?;
     let game = game_dir(&player)?;
     let fingerprint = game.as_deref().and_then(install::fingerprint);
+    let art_current = fingerprint.is_none() || fingerprint == meta.fingerprint;
+    let same_language = meta.language == player.settings()?.language.code();
     Ok(KnowledgeStatus {
-        import_available: fingerprint.is_some() && fingerprint != meta.fingerprint,
+        import_available: fingerprint.is_some() && !(art_current && same_language),
+        art_current,
         game_path: game.map(|path| path.display().to_string()),
         meta,
     })
@@ -145,6 +160,7 @@ pub fn apply_import(
     entries: Vec<EntryInput>,
     sprites: HashMap<String, SpriteRef>,
     game_version: Option<String>,
+    language: Language,
 ) -> Result<()> {
     if entries.is_empty() {
         return Err(AppError::msg("the import produced no entries"));
@@ -158,7 +174,12 @@ pub fn apply_import(
     knowledge.replace_all(
         &entries,
         &sprites,
-        &[("source", "game"), ("game_version", &version), ("fingerprint", &fingerprint)],
+        &[
+            ("source", "game"),
+            ("game_version", &version),
+            ("fingerprint", &fingerprint),
+            ("language", language.code()),
+        ],
     )
 }
 

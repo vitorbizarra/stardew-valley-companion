@@ -6,6 +6,8 @@ import { Icon } from "./components/Icon.tsx";
 import type { IconName } from "./components/Icon.tsx";
 import { SearchPalette } from "./components/SearchPalette.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
+import { t } from "./i18n/index.ts";
+import type { Message } from "./i18n/index.ts";
 import { api } from "./lib/api.ts";
 import { useCompanion } from "./lib/store.tsx";
 import type { Page } from "./lib/store.tsx";
@@ -20,7 +22,7 @@ import { MapPage } from "./pages/Map.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 import { Wiki } from "./pages/Wiki.tsx";
 
-const PAGES: { page: Page; label: string; icon: IconName; view: () => ReactNode }[] = [
+const PAGES: { page: Page; label: Message; icon: IconName; view: () => ReactNode }[] = [
   { page: "home", label: "Today", icon: "home", view: Home },
   { page: "wiki", label: "Wiki", icon: "book", view: Wiki },
   { page: "map", label: "Map", icon: "map", view: MapPage },
@@ -78,14 +80,14 @@ export function App() {
         <TitleBar onSearch={() => setSearching(true)} />
         {clickThrough && (
           <p className="bg-ink px-2 py-1 text-center text-parchment" role="status">
-            Clicks go to the game. {settings.clickThroughShortcut} to use the journal again.
+            {t("Clicks go to the game. {keys} to use the journal again.", { keys: settings.clickThroughShortcut })}
           </p>
         )}
         <div className="flex min-h-0 flex-1 gap-1.5">
-          <nav aria-label="Sections" className="flex w-12 shrink-0 flex-col gap-1">
+          <nav aria-label={t("Sections")} className="flex w-12 shrink-0 flex-col gap-1">
             {PAGES.map(({ page, label, icon }) => (
               <button
-                key={page} title={label} aria-label={label} aria-current={route.page === page ? "page" : undefined}
+                key={page} title={t(label)} aria-label={t(label)} aria-current={route.page === page ? "page" : undefined}
                 className={`btn h-11 min-h-8 shrink px-0 ${route.page === page ? "btn-on" : ""}`}
                 onClick={() => goTo(page)}
               >
@@ -97,17 +99,17 @@ export function App() {
             {error && (
               <div role="alert" className="mb-3 flex items-start justify-between gap-2 border-3 border-berry bg-[#ffd9c0] p-2">
                 <span className="select-text">{error}</span>
-                <button aria-label="Dismiss error" onClick={clearError}><Icon name="close" size={24} /></button>
+                <button aria-label={t("Dismiss error")} onClick={clearError}><Icon name="close" size={24} /></button>
               </div>
             )}
             {canGoBack && (
-              <button className="btn mb-3 text-[0.85em]" onClick={goBack}><Icon name="back" size={24} /> Back</button>
+              <button className="btn mb-3 text-[0.85em]" onClick={goBack}><Icon name="back" size={24} /> {t("Back")}</button>
             )}
             {route.entryId ? <EntryPage key={route.entryId} id={route.entryId} /> : <View />}
           </main>
         </div>
         <div
-          aria-hidden="true" title="Resize"
+          aria-hidden="true" title={t("Resize")}
           className="resize-grip absolute -right-1 -bottom-1 size-4 cursor-nwse-resize border-r-4 border-b-4 border-straw"
           onMouseDown={() => { getCurrentWindow().startResizeDragging("SouthEast").catch(reportError); }}
         />

@@ -1,5 +1,6 @@
 /** Typed access to the Rust commands in src-tauri/src/commands.rs. */
 import { invoke } from "@tauri-apps/api/core";
+import type { Language } from "../i18n/index.ts";
 import type { Entry, EntryInput, EntryOf, GameDate, Kind, SpriteRef } from "./types.ts";
 
 /** One Community Center bundle as the farm's save has it. */
@@ -28,6 +29,7 @@ export interface GameState {
 }
 
 export interface Settings {
+  language: Language;
   toggleShortcut: string;
   clickThroughShortcut: string;
   opacity: number;
@@ -53,7 +55,10 @@ export interface KnowledgeStatus {
   source: "seed" | "game";
   gameVersion: string | null;
   gamePath: string | null;
+  /** The game's data, or the chosen language, differs from what was last imported. */
   importAvailable: boolean;
+  /** The imported art is what this version of the app expects. */
+  artCurrent: boolean;
 }
 
 export interface SearchHit {
@@ -100,8 +105,8 @@ export const api = {
   decodeGameAssets: (names: string[]) =>
     invoke<{ assets: Record<string, unknown>; gameVersion: string | null }>("decode_game_assets", { names }),
   /** `sprites` are images that belong to no entry, by id. */
-  applyImport: (entries: EntryInput[], sprites: Record<string, SpriteRef>, gameVersion: string | null) =>
-    invoke<void>("apply_import", { entries, sprites, gameVersion }),
+  applyImport: (entries: EntryInput[], sprites: Record<string, SpriteRef>, gameVersion: string | null, language: Language) =>
+    invoke<void>("apply_import", { entries, sprites, gameVersion, language }),
 };
 
 export const spriteUrl = (entryId: string) => `http://sprite.localhost/${encodeURIComponent(entryId)}`;

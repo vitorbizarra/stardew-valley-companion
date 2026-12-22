@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Choice, Loading, PageTitle, Panel, RefLink } from "../components/ui.tsx";
+import { t } from "../i18n/index.ts";
 import { MAP_SIZE } from "../import/maps.ts";
 import { spriteUrl } from "../lib/api.ts";
 import { useCompanion, useEntries } from "../lib/store.tsx";
@@ -49,14 +50,14 @@ export function MapPage() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageTitle>Map</PageTitle>
+      <PageTitle>{t("Map")}</PageTitle>
       <div className="flex flex-wrap justify-between gap-2">
         <Choice
-          label="Map" value={map} onChange={(m) => { setMap(m); setPicked(null); }}
-          options={[{ value: "Valley", label: "Valley" }, { value: "GingerIsland", label: "Ginger Island" }]}
+          label={t("Map")} value={map} onChange={(m) => { setMap(m); setPicked(null); }}
+          options={[{ value: "Valley", label: t("Valley") }, { value: "GingerIsland", label: t("Ginger Island") }]}
         />
         {available && (
-          <Choice label="Zoom" value={zoom} onChange={setZoom} options={[{ value: "whole", label: "Whole" }, { value: "close", label: "Close up" }]} />
+          <Choice label={t("Zoom")} value={zoom} onChange={setZoom} options={[{ value: "whole", label: t("Whole") }, { value: "close", label: t("Close up") }]} />
         )}
       </div>
       {available ? (
@@ -88,15 +89,15 @@ export function MapPage() {
           <p className="min-h-[2.4em]">
             {shown ? shown.places.map((place, i) => (
               <span key={place.id}>{i > 0 && " · "}<RefLink to={place} /></span>
-            )) : "Point at a place to see its name, or click to open its page."}
+            )) : t("Point at a place to see its name, or click to open its page.")}
           </p>
         </>
       ) : (
         <p className="text-ink-soft">
-          The picture comes from your own copy of the game, which has not been imported. You can do that in Settings.
+          {t("The picture comes from your own copy of the game, which has not been imported. You can do that in Settings.")}
         </p>
       )}
-      <Panel title="Places">
+      <Panel title={t("Places")}>
         <ul className="grid grid-cols-2 gap-x-3 gap-y-1">
           {spots.flatMap((s) => s.places).sort((a, b) => a.name.localeCompare(b.name)).map((place) => (
             <li key={place.id}><RefLink to={place} /></li>

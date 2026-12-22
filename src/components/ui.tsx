@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { t } from "../i18n/index.ts";
+import type { Message } from "../i18n/index.ts";
 import { spriteUrl } from "../lib/api.ts";
 import { SEASONS } from "../lib/calendar.ts";
 import { useCompanion } from "../lib/store.tsx";
@@ -11,7 +13,7 @@ const KIND_ICONS: Record<Kind, IconName> = {
   npc: "people", item: "chest", fish: "fish", crop: "crop",
   recipe: "pot", location: "map", event: "star", bundle: "bundle",
 };
-export const KIND_LABELS: Record<Kind, string> = {
+export const KIND_LABELS: Record<Kind, Message> = {
   npc: "Character", item: "Item", fish: "Fish", crop: "Crop",
   recipe: "Recipe", location: "Location", event: "Event", bundle: "Bundle",
 };
@@ -88,7 +90,7 @@ export function RefList({ refs, limit = 14 }: { refs: Ref[]; limit?: number }) {
         </li>
       ))}
       {refs.length > shown.length && (
-        <li><button className="link" onClick={() => setOpen(true)}>+{refs.length - shown.length} more</button></li>
+        <li><button className="link" onClick={() => setOpen(true)}>{t("+{count} more", { count: refs.length - shown.length })}</button></li>
       )}
     </ul>
   );
@@ -97,11 +99,11 @@ export function RefList({ refs, limit = 14 }: { refs: Ref[]; limit?: number }) {
 const SEASON_COLORS = ["bg-[#3f7a2a]", "bg-[#8a5a00]", "bg-[#a5411f]", "bg-[#2f6187]"];
 
 export function SeasonTags({ seasons }: { seasons: Season[] }) {
-  if (seasons.length === 0 || seasons.length === 4) return <Tag>All year</Tag>;
+  if (seasons.length === 0 || seasons.length === 4) return <Tag>{t("All year")}</Tag>;
   return (
     <span className="inline-flex flex-wrap gap-1">
       {seasons.map((s) => (
-        <span key={s} className={`${SEASON_COLORS[s]} px-1.5 text-[0.85em] text-[#fff8e0]`}>{SEASONS[s]}</span>
+        <span key={s} className={`${SEASON_COLORS[s]} px-1.5 text-[0.85em] text-[#fff8e0]`}>{t(SEASONS[s])}</span>
       ))}
     </span>
   );
@@ -151,7 +153,7 @@ export function Check({ label, checked, disabled = false, onChange }: {
 }
 
 export function Loading() {
-  return <p className="text-ink-soft">Turning pages…</p>;
+  return <p className="text-ink-soft">{t("Turning pages…")}</p>;
 }
 
 export function Facts({ rows }: { rows: [string, ReactNode | undefined][] }) {

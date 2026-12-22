@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Choice, Loading, PageTitle, Sprite } from "../components/ui.tsx";
+import { t } from "../i18n/index.ts";
 import { formatDay } from "../lib/calendar.ts";
 import { useCompanion, useEntries } from "../lib/store.tsx";
 
@@ -16,13 +17,13 @@ export function Characters() {
     : all?.filter((npc) => filter === "all" || npc.data.romance);
   return (
     <div className="flex flex-col gap-3">
-      <PageTitle>Characters</PageTitle>
+      <PageTitle>{t("Characters")}</PageTitle>
       <Choice<Filter>
-        label="Show" value={filter} onChange={setFilter}
+        label={t("Show")} value={filter} onChange={setFilter}
         options={[
-          { value: "all", label: "Everyone" },
-          { value: "romance", label: "Can marry" },
-          { value: "birthday", label: "By birthday" },
+          { value: "all", label: t("Everyone") },
+          { value: "romance", label: t("Can marry") },
+          { value: "birthday", label: t("By birthday") },
         ]}
       />
       {!npcs ? <Loading /> : (

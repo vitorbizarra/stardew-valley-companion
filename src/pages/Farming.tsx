@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EntryRow } from "../components/EntryRow.tsx";
 import { Choice, Loading, PageTitle } from "../components/ui.tsx";
+import { gold, t } from "../i18n/index.ts";
 import { harvestsLeft, SEASONS } from "../lib/calendar.ts";
 import { useCompanion, useEntries } from "../lib/store.tsx";
 import type { CropData, GameDate, Season } from "../lib/types.ts";
@@ -31,30 +32,33 @@ export function Farming() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageTitle>Farming</PageTitle>
+      <PageTitle>{t("Farming")}</PageTitle>
       <Choice<Season>
-        label="Season" value={season} onChange={setSeason}
-        options={SEASONS.map((label, i) => ({ value: i as Season, label }))}
+        label={t("Season")} value={season} onChange={setSeason}
+        options={SEASONS.map((label, i) => ({ value: i as Season, label: t(label) }))}
       />
       <p className="text-[0.9em] text-ink-soft">
-        Best profit per day first, if planted {current ? "today" : "on day 1"}. Assumes daily watering, basic quality and no fertilizer.
+        {current
+          ? t("Best profit per day first, if planted today. Assumes daily watering, basic quality and no fertilizer.")
+          : t("Best profit per day first, if planted on day 1. Assumes daily watering, basic quality and no fertilizer.")}
       </p>
-      {!crops ? <Loading /> : crops.length === 0 ? <p>No crops grow outdoors in {SEASONS[season]}.</p> : (
+      {!crops ? <Loading /> : crops.length === 0 ? <p>{t("No crops grow outdoors in {season}.", { season: t(SEASONS[season]) })}</p> : (
         <ul>
           {crops.map(({ entry, crop, harvests, profit }) => (
             <EntryRow
               key={entry.id} entry={entry}
               detail={
                 <>
-                  {crop.days} days{crop.regrow ? `, then every ${crop.regrow}` : ""} · sells for {crop.sell}g
-                  {crop.seedPrice !== undefined && ` · seed ${crop.seedPrice}g`}
+                  {crop.regrow ? t("{days} days, then every {regrow}", { days: crop.days, regrow: crop.regrow }) : t("{days} days", { days: crop.days })}
+                  {" · "}{t("sells for {price}", { price: gold(crop.sell) })}
+                  {crop.seedPrice !== undefined && ` · ${t("seed {price}", { price: gold(crop.seedPrice) })}`}
                   <br />
                   {harvests === 0
-                    ? <span className="text-berry">Too late to plant this season</span>
-                    : `${harvests} harvest${harvests > 1 ? "s" : ""} left`}
+                    ? <span className="text-berry">{t("Too late to plant this season")}</span>
+                    : harvests === 1 ? t("1 harvest left") : t("{count} harvests left", { count: harvests })}
                 </>
               }
-              aside={profit !== undefined && <span className="shrink-0">{profit.toFixed(1)}g/day</span>}
+              aside={profit !== undefined && <span className="shrink-0">{t("{price}/day", { price: gold(Number(profit.toFixed(1)), undefined, 1) })}</span>}
             />
           ))}
         </ul>

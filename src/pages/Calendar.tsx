@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EntryRow } from "../components/EntryRow.tsx";
 import { Choice, PageTitle, Panel, Sprite } from "../components/ui.tsx";
+import { t } from "../i18n/index.ts";
 import { DAYS_PER_SEASON, formatDay, hasBirthday, isEventDay, SEASONS, WEEKDAYS } from "../lib/calendar.ts";
 import { useCompanion } from "../lib/store.tsx";
 import type { GameDate, Season } from "../lib/types.ts";
@@ -21,14 +22,14 @@ export function CalendarPage() {
   const chosen = on(selected);
   return (
     <div className="flex flex-col gap-3">
-      <PageTitle>Calendar</PageTitle>
+      <PageTitle>{t("Calendar")}</PageTitle>
       <Choice<Season>
-        label="Season" value={season} onChange={setSeason}
-        options={SEASONS.map((label, i) => ({ value: i as Season, label }))}
+        label={t("Season")} value={season} onChange={setSeason}
+        options={SEASONS.map((label, i) => ({ value: i as Season, label: t(label) }))}
       />
       <div>
         <div aria-hidden="true" className="grid grid-cols-7 text-center font-pixel text-[0.85em]">
-          {WEEKDAYS.map((day) => <span key={day}>{day}</span>)}
+          {WEEKDAYS.map((day) => <span key={day}>{t(day)}</span>)}
         </div>
         <div className="grid grid-cols-7 border-t-3 border-l-3 border-wood">
           {Array.from({ length: DAYS_PER_SEASON }, (_, i) => i + 1).map((day) => {
@@ -37,7 +38,7 @@ export function CalendarPage() {
             return (
               <button
                 key={day} aria-pressed={day === selected} onClick={() => setSelected(day)}
-                aria-label={`${formatDay({ season, day })}${today ? ", today" : ""}${entries.length ? `: ${entries.map((e) => e.name).join(", ")}` : ""}`}
+                aria-label={`${formatDay({ season, day })}${today ? `, ${t("today")}` : ""}${entries.length ? `: ${entries.map((e) => e.name).join(", ")}` : ""}`}
                 className={`relative flex h-14 items-end justify-center border-r-3 border-b-3 border-wood pb-0.5
                   ${today ? "bg-straw" : "bg-[#fff6da]"} ${day === selected ? "shadow-[inset_0_0_0_3px_var(--color-leaf)]" : ""}`}
               >
@@ -49,7 +50,7 @@ export function CalendarPage() {
         </div>
       </div>
       <Panel title={formatDay({ season, day: selected })}>
-        {chosen.length === 0 ? <p>No birthdays or events.</p> : (
+        {chosen.length === 0 ? <p>{t("No birthdays or events.")}</p> : (
           <ul>{chosen.map((entry) => <EntryRow key={entry.id} entry={entry} />)}</ul>
         )}
       </Panel>

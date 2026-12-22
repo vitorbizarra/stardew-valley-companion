@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n/index.ts";
 import { DAYS_PER_SEASON, SEASONS } from "../lib/calendar.ts";
 import { useCompanion } from "../lib/store.tsx";
 import type { GameDate, Season } from "../lib/types.ts";
@@ -17,23 +18,23 @@ export function DateEditor({ onSaved }: { onSaved?: () => void }) {
       }}
     >
       <Choice<Season>
-        label="Season" value={draft.season} onChange={(season) => setDraft({ ...draft, season })}
-        options={SEASONS.map((label, i) => ({ value: i as Season, label }))}
+        label={t("Season")} value={draft.season} onChange={(season) => setDraft({ ...draft, season })}
+        options={SEASONS.map((label, i) => ({ value: i as Season, label: t(label) }))}
       />
       <div className="flex items-end gap-2">
-        <label className="w-20">Day
+        <label className="w-20">{t("Day")}
           <input
             className="field" type="number" required min={1} max={DAYS_PER_SEASON} value={draft.day || ""}
             onChange={(e) => setDraft({ ...draft, day: e.target.valueAsNumber || 0 })}
           />
         </label>
-        <label className="w-20">Year
+        <label className="w-20">{t("Year")}
           <input
             className="field" type="number" required min={1} max={9999} value={draft.year || ""}
             onChange={(e) => setDraft({ ...draft, year: e.target.valueAsNumber || 0 })}
           />
         </label>
-        <button className="btn btn-primary">Set date</button>
+        <button className="btn btn-primary">{t("Set date")}</button>
       </div>
     </form>
   );

@@ -2,7 +2,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ASSETS } from "../import/assets.ts";
+import { currentLanguage, setLanguage, t, tData } from "../i18n/index.ts";
+import { assetsFor } from "../import/assets.ts";
 import { UI_SPRITES } from "../import/icons.ts";
 import { MAP_SPRITES } from "../import/maps.ts";
 import { transform } from "../import/transform.ts";
@@ -97,10 +98,14 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
         },
       };
     };
-    load().then(setBoot, (error: unknown) => setFailure(String(error)));
+    load().then(setBoot, (error: unknown) => {
+      // The settings, and the language with them, may be what failed to load.
+      if (navigator.language.startsWith("pt")) setLanguage("pt-BR");
+      setFailure(String(error));
+    });
   }, []);
 
-  if (failure) return <p className="parchment m-4 p-4" role="alert">Could not open the journal: {failure}</p>;
+  if (failure) return <p className="parchment m-4 p-4" role="alert">{t("Could not open the journal: {error}", { error: failure })}</p>;
   if (!boot) return null;
   return <LoadedProvider boot={boot}>{children}</LoadedProvider>;
 }
@@ -108,6 +113,8 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
 function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode }) {
   const [game, setGame] = useState(boot.game);
   const [settings, setSettings] = useState(boot.settings);
+  const { language } = settings;
+  setLanguage(language);
   const [documents, setDocuments] = useState(boot.documents);
   /** Lets two changes in the same tick build on each other. */
   const latestDocuments = useRef(boot.documents);
@@ -118,7 +125,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
   const [error, setError] = useState<string | null>(null);
   const [calendar, setCalendar] = useState<CalendarData>({ npcs: [], events: [], tvRecipes: [] });
 
-  const reportError = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
+  const reportError = useCallback((e: unknown) => setError(tData(e instanceof Error ? e.message : String(e))), []);
   const clearError = useCallback(() => setError(null), []);
 
   useEffect(() => {
@@ -150,10 +157,10 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     }
     let current = true;
     api.getEntries(bundleItemIds(savedBundles)).then((items) => {
-      if (current) setOwnBundles(farmBundles(savedBundles, items));
+      if (current) setOwnBundles(farmBundles(savedBundles, items, language));
     }, reportError);
     return () => { current = false; };
-  }, [savedBundles, revision, reportError]);
+  }, [savedBundles, revision, language, reportError]);
 
   const refreshKnowledge = useCallback(async () => {
     try {
@@ -163,17 +170,27 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     }
   }, [reportError]);
 
+  const importRunning = useRef(false);
   const importGame = useCallback(async () => {
+    if (importRunning.current) return;
+    importRunning.current = true;
     setImporting(true);
     try {
-      const { assets, gameVersion } = await api.decodeGameAssets(ASSETS);
-      await api.applyImport(transform(assets), { ...MAP_SPRITES, ...UI_SPRITES }, gameVersion);
+      let wanted;
+      do {
+        ({ language: wanted } = await api.getSettings());
+        const { assets, gameVersion } = await api.decodeGameAssets(assetsFor(wanted));
+        await api.applyImport(transform(assets, wanted), { ...MAP_SPRITES, ...UI_SPRITES }, gameVersion, wanted);
+        // The player may have picked another language in the meantime.
+      } while ((await api.getSettings()).language !== wanted);
       entryCache.clear();
       setRevision((n) => n + 1);
       setKnowledge(await api.knowledgeStatus());
     } catch (e) {
-      reportError(`Could not import from the game. The previous data is still in use. ${e instanceof Error ? e.message : String(e)}`);
+      const error = tData(e instanceof Error ? e.message : String(e));
+      reportError(t("Could not import from the game. The previous data is still in use. {error}", { error }));
     } finally {
+      importRunning.current = false;
       setImporting(false);
     }
   }, [reportError]);
@@ -195,10 +212,18 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
       const next = { ...(await api.getSettings()), ...change };
       await api.saveSettings(next);
       setSettings(next);
+      if (change.language) {
+        // Without the game, the bundled data has already changed language.
+        entryCache.clear();
+        setRevision((n) => n + 1);
+        const status = await api.knowledgeStatus();
+        setKnowledge(status);
+        if (status.importAvailable) await importGame();
+      }
     } catch (e) {
       reportError(e);
     }
-  }, [reportError]);
+  }, [importGame, reportError]);
 
   const setManualDate = useCallback(async (date: GameDate) => {
     try {
@@ -225,7 +250,8 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     updateDocument("dismissedNotices", (ids) => [...ids.filter((i) => i !== id), id].slice(-MAX_DISMISSED));
   }, [updateDocument]);
 
-  const gameArt = knowledge?.source === "game" && !knowledge.importAvailable;
+  const gameArt = knowledge?.source === "game" && knowledge.artCurrent;
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
   const date = game.snapshot?.date ?? null;
   const notices = useMemo(
     () => (date ? noticesFor(date, calendar, settings) : []).filter((n) => !documents.dismissedNotices.includes(n.id)),
@@ -273,7 +299,12 @@ export function useEntries<K extends Kind>(...kinds: K[]): EntryOf<K>[] | null {
       entryCache.set(key, request);
     }
     request.then(
-      (loaded) => { if (current) setEntries(loaded as unknown as EntryOf<K>[]); },
+      (loaded) => {
+        if (!current) return;
+        // SQLite sorts accented letters after "z".
+        const sorted = currentLanguage() === "en" ? loaded : loaded.toSorted((a, b) => a.name.localeCompare(b.name, currentLanguage()));
+        setEntries(sorted as unknown as EntryOf<K>[]);
+      },
       (error: unknown) => {
         entryCache.delete(key);
         if (current) reportError(error);

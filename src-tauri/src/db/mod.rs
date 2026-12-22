@@ -5,4 +5,4 @@ mod knowledge;
 mod player;
 
 pub use knowledge::{Entry, EntryInput, KnowledgeDb, KnowledgeMeta, SearchHit, SpriteRef};
-pub use player::{PlayerDb, PlayerKey, Settings, SourceMode};
+pub use player::{Language, PlayerDb, PlayerKey, Settings, SourceMode};

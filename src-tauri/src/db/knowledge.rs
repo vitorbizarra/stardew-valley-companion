@@ -5,12 +5,19 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::player::Language;
 use crate::error::Result;
 
 const SCHEMA_VERSION: i64 = 1;
-/// Bump whenever `resources/seed.json` changes.
+/// Bump whenever `resources/seed*.json` changes.
 const SEED_VERSION: &str = "2";
-const SEED_JSON: &str = include_str!("../../resources/seed.json");
+
+fn seed_json(language: Language) -> &'static str {
+    match language {
+        Language::English => include_str!("../../resources/seed.json"),
+        Language::Portuguese => include_str!("../../resources/seed.pt-BR.json"),
+    }
+}
 
 const SCHEMA: &str = "
 DROP TABLE IF EXISTS entries;
@@ -88,12 +95,14 @@ pub struct KnowledgeMeta {
     pub game_version: Option<String>,
     /// Identifies the game files the last import used.
     pub fingerprint: Option<String>,
+    /// Language of the names and texts.
+    pub language: String,
 }
 
 pub struct KnowledgeDb(Mutex<Connection>);
 
 impl KnowledgeDb {
-    pub fn open(path: &Path) -> Result<Self> {
+    pub fn open(path: &Path, language: Language) -> Result<Self> {
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
@@ -107,13 +116,26 @@ impl KnowledgeDb {
             conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
 
-        let meta = db.meta()?;
-        let seed_version = db.meta_value("seed_version")?;
-        if meta.source != "game" && seed_version.as_deref() != Some(SEED_VERSION) {
-            let entries: Vec<EntryInput> = serde_json::from_str(SEED_JSON)?;
-            db.replace_all(&entries, &[], &[("source", "seed"), ("seed_version", SEED_VERSION)])?;
-        }
+        db.refresh_seed(language)?;
         Ok(db)
+    }
+
+    /// Loads the bundled data when it is outdated or in another language. Data
+    /// imported from the game is richer, so it is never replaced here.
+    pub fn refresh_seed(&self, language: Language) -> Result<()> {
+        let meta = self.meta()?;
+        let seed_version = self.meta_value("seed_version")?;
+        let current =
+            seed_version.as_deref() == Some(SEED_VERSION) && meta.language == language.code();
+        if meta.source == "game" || current {
+            return Ok(());
+        }
+        let entries: Vec<EntryInput> = serde_json::from_str(seed_json(language))?;
+        self.replace_all(
+            &entries,
+            &[],
+            &[("source", "seed"), ("seed_version", SEED_VERSION), ("language", language.code())],
+        )
     }
 
     fn conn(&self) -> MutexGuard<'_, Connection> {
@@ -177,6 +199,10 @@ impl KnowledgeDb {
             source: self.meta_value("source")?.unwrap_or_default(),
             game_version: self.meta_value("game_version")?,
             fingerprint: self.meta_value("fingerprint")?,
+            // Databases from before there was a choice are in English.
+            language: self
+                .meta_value("language")?
+                .unwrap_or_else(|| Language::English.code().into()),
         })
     }
 
@@ -212,24 +238,19 @@ impl KnowledgeDb {
         .collect()
     }
 
-    pub fn search(&self, query: &str, limit: u32) -> Result<Vec<SearchHit>> {
+    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
         let Some(expression) = fts_expression(query) else {
             return Ok(Vec::new());
         };
         let conn = self.conn();
-        // Name matches outrank keywords, which outrank body text. An exact or
-        // leading name match always comes first.
+        // Name matches outrank keywords, which outrank body text.
         let mut stmt = conn.prepare_cached(
             "SELECT e.id, e.kind, e.name, e.subtitle
              FROM entries_fts f JOIN entries e ON e.id = f.id
              WHERE entries_fts MATCH ?1
-             ORDER BY lower(e.name) = lower(?2) DESC,
-                      instr(lower(e.name), lower(?2)) = 1 DESC,
-                      bm25(entries_fts, 0.0, 10.0, 3.0, 1.0),
-                      length(e.name)
-             LIMIT ?3",
+             ORDER BY bm25(entries_fts, 0.0, 10.0, 3.0, 1.0), length(e.name)",
         )?;
-        let rows = stmt.query_map(params![expression, query.trim(), limit], |row| {
+        let rows = stmt.query_map([expression], |row| {
             Ok(SearchHit {
                 id: row.get(0)?,
                 kind: row.get(1)?,
@@ -237,7 +258,15 @@ impl KnowledgeDb {
                 subtitle: row.get(3)?,
             })
         })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut hits = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        // An exact or leading name match always comes first, accents aside.
+        let wanted = fold(query.trim());
+        hits.sort_by_cached_key(|hit| {
+            let name = fold(&hit.name);
+            (name != wanted, !name.starts_with(&wanted))
+        });
+        hits.truncate(limit);
+        Ok(hits)
     }
 
     pub fn sprite(&self, id: &str) -> Result<Option<Vec<u8>>> {
@@ -259,6 +288,23 @@ fn read_entry(row: &Row<'_>) -> rusqlite::Result<(Entry, String)> {
         data: Value::Null,
     };
     Ok((entry, row.get(5)?))
+}
+
+/// Lower case without the accents of the supported languages.
+fn fold(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' => 'a',
+            'é' | 'ê' => 'e',
+            'í' => 'i',
+            'ó' | 'ô' | 'õ' => 'o',
+            'ú' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
 }
 
 /// Turns free text into a prefix query: `egg fest` -> `"egg"* "fest"*`.
@@ -285,9 +331,22 @@ mod tests {
 
     #[test]
     fn seed_loads_and_is_searchable() {
-        let db = KnowledgeDb::open(Path::new(":memory:")).unwrap();
+        let db = KnowledgeDb::open(Path::new(":memory:"), Language::English).unwrap();
         assert_eq!(db.meta().unwrap().source, "seed");
         assert_eq!(db.search("abig", 5).unwrap()[0].id, "npc:Abigail");
         assert_eq!(db.search("egg festival", 5).unwrap()[0].id, "event:spring13");
+    }
+
+    #[test]
+    fn seed_follows_the_language() {
+        let db = KnowledgeDb::open(Path::new(":memory:"), Language::Portuguese).unwrap();
+        assert_eq!(db.meta().unwrap().language, "pt-BR");
+        assert_eq!(db.search("festival do ovo", 5).unwrap()[0].id, "event:spring13");
+        // Accents are optional, and English names still find their entry.
+        assert_eq!(db.search("chirivia", 5).unwrap()[0].id, "item:(O)24");
+        assert_eq!(db.search("abobora", 5).unwrap()[0].name, "Abóbora");
+        assert!(db.search("parsnip", 5).unwrap().iter().any(|hit| hit.id == "item:(O)24"));
+        db.refresh_seed(Language::English).unwrap();
+        assert_eq!(db.search("parsnip", 5).unwrap()[0].name, "Parsnip");
     }
 }

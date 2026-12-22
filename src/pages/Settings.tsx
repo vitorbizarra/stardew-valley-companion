@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { DateEditor } from "../components/DateEditor.tsx";
 import { Check, Choice, PageTitle, Panel } from "../components/ui.tsx";
+import { LANGUAGES, t, tData } from "../i18n/index.ts";
+import type { Language, Message } from "../i18n/index.ts";
 import { api } from "../lib/api.ts";
 import type { SaveSlot, Settings } from "../lib/api.ts";
 import { formatDay } from "../lib/calendar.ts";
@@ -9,34 +11,49 @@ import { useCompanion } from "../lib/store.tsx";
 
 export function SettingsPage() {
   const { settings, updateSettings } = useCompanion();
-  const toggle = (key: "notifyBirthdays" | "notifyFestivals" | "notifySeasonal" | "notifyReminders", label: string) => (
-    <Check label={label} checked={settings[key]} onChange={(on) => void updateSettings({ [key]: on })} />
+  const toggle = (key: "notifyBirthdays" | "notifyFestivals" | "notifySeasonal" | "notifyReminders", label: Message) => (
+    <Check label={t(label)} checked={settings[key]} onChange={(on) => void updateSettings({ [key]: on })} />
   );
   return (
     <div className="flex flex-col gap-3">
-      <PageTitle>Settings</PageTitle>
+      <PageTitle>{t("Settings")}</PageTitle>
+      <Panel title={t("Language")}>
+        <Choice<Language>
+          label={t("Language")} value={settings.language} onChange={(language) => void updateSettings({ language })}
+          options={[...LANGUAGES]}
+        />
+        <p className="mt-2 text-[0.9em] text-ink-soft">{t("Names and descriptions come from your copy of the game.")}</p>
+      </Panel>
       <DateSettings />
       <ShortcutSettings />
-      <Panel title="Notices">
+      <Panel title={t("Notices")}>
         {toggle("notifyBirthdays", "Birthdays")}
         {toggle("notifyFestivals", "Festivals and events")}
         {toggle("notifySeasonal", "Seasonal foraging")}
         {toggle("notifyReminders", "Reminders: tomorrow, TV recipes, Traveling Cart")}
       </Panel>
-      <Panel title="Appearance">
+      <Panel title={t("Appearance")}>
         <label className="flex items-center gap-2">
-          Opacity
+          {t("Opacity")}
           <input
             type="range" min={0.4} max={1} step={0.05} className="flex-1 accent-leaf" value={settings.opacity}
             onChange={(e) => void updateSettings({ opacity: e.target.valueAsNumber })}
           />
           <span className="w-12 text-right">{Math.round(settings.opacity * 100)}%</span>
         </label>
-        <Check label="Plain, easier to read font" checked={settings.readableFont} onChange={(on) => void updateSettings({ readableFont: on })} />
+        <Check label={t("Plain, easier to read font")} checked={settings.readableFont} onChange={(on) => void updateSettings({ readableFont: on })} />
       </Panel>
       <GameSettings />
     </div>
   );
+}
+
+function saveLabel(save: SaveSlot): string {
+  const farm = save.farm ?? save.id;
+  const farmer = save.farmer ?? t("unknown farmer");
+  return save.date
+    ? t("{farm} ({farmer}, {day}, year {year})", { farm, farmer, day: formatDay(save.date), year: save.date.year })
+    : t("{farm} ({farmer})", { farm, farmer });
 }
 
 function DateSettings() {
@@ -46,30 +63,29 @@ function DateSettings() {
     api.listSaves().then(setSaves, reportError);
   }, [game, reportError]);
   return (
-    <Panel title="Game date">
+    <Panel title={t("Game date")}>
       <Choice<Settings["sourceMode"]>
-        label="Date source" value={settings.sourceMode} onChange={(sourceMode) => void updateSettings({ sourceMode })}
-        options={[{ value: "auto", label: "Follow my game" }, { value: "manual", label: "Set by hand" }]}
+        label={t("Date source")} value={settings.sourceMode} onChange={(sourceMode) => void updateSettings({ sourceMode })}
+        options={[{ value: "auto", label: t("Follow my game") }, { value: "manual", label: t("Set by hand") }]}
       />
       {settings.sourceMode === "manual" ? <div className="mt-2"><DateEditor /></div> : (
         <>
           <label className="mt-2 block">
-            Farm
+            {t("Farm")}
             <select
               className="field" value={settings.saveSlot ?? ""}
               onChange={(e) => void updateSettings({ saveSlot: e.target.value || null })}
             >
-              <option value="">Most recently saved</option>
+              <option value="">{t("Most recently saved")}</option>
               {saves.map((save) => (
                 <option key={save.id} value={save.id}>
-                  {save.farm ?? save.id} ({save.farmer ?? "unknown farmer"}{save.date ? `, ${formatDay(save.date)}, year ${save.date.year}` : ""})
+                  {saveLabel(save)}
                 </option>
               ))}
             </select>
           </label>
           <p className="mt-2 text-[0.9em] text-ink-soft">
-            The game saves each night, so the date is right as soon as you wake up. If you
-            join someone else's farm, set the date by hand.
+            {t("The game saves each night, so the date is right as soon as you wake up. If you join someone else's farm, set the date by hand.")}
           </p>
         </>
       )}
@@ -84,11 +100,11 @@ function ShortcutSettings() {
   useEffect(() => void api.shortcutErrors().then(setErrors, reportError), [reportError]);
   const save = (change: Partial<Settings>) => void updateSettings(change).then(refresh);
   return (
-    <Panel title="Shortcuts">
-      <ShortcutField label="Show or hide" value={settings.toggleShortcut} other={settings.clickThroughShortcut} onChange={(toggleShortcut) => save({ toggleShortcut })} />
-      <ShortcutField label="Let clicks through" value={settings.clickThroughShortcut} other={settings.toggleShortcut} onChange={(clickThroughShortcut) => save({ clickThroughShortcut })} />
-      <p className="mt-1 text-[0.9em] text-ink-soft">These work everywhere, so other programs stop receiving them. Ctrl+K searches inside the journal.</p>
-      {errors.map((error) => <p key={error} role="alert" className="text-berry">Not available: {error}</p>)}
+    <Panel title={t("Shortcuts")}>
+      <ShortcutField label={t("Show or hide")} value={settings.toggleShortcut} other={settings.clickThroughShortcut} onChange={(toggleShortcut) => save({ toggleShortcut })} />
+      <ShortcutField label={t("Let clicks through")} value={settings.clickThroughShortcut} other={settings.toggleShortcut} onChange={(clickThroughShortcut) => save({ clickThroughShortcut })} />
+      <p className="mt-1 text-[0.9em] text-ink-soft">{t("These work everywhere, so other programs stop receiving them. Ctrl+K searches inside the journal.")}</p>
+      {errors.map((error) => <p key={error} role="alert" className="text-berry">{t("Not available: {error}", { error: tData(error) })}</p>)}
     </Panel>
   );
 }
@@ -108,9 +124,9 @@ function ShortcutField({ label, value, other, onChange }: {
     if (MODIFIER_KEYS.has(event.key)) return;
     const modifiers = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift"].filter(Boolean);
     const isFunctionKey = /^F\d+$/.test(event.key);
-    if (!isFunctionKey && !event.ctrlKey && !event.altKey) return setHint("Include Ctrl or Alt.");
+    if (!isFunctionKey && !event.ctrlKey && !event.altKey) return setHint(t("Include Ctrl or Alt."));
     const keys = [...modifiers, event.code.replace(/^(Key|Digit)/, "")].join("+");
-    if (keys === other) return setHint("Already used by the other shortcut.");
+    if (keys === other) return setHint(t("Already used by the other shortcut."));
     setHint("");
     setRecording(false);
     if (keys !== value) onChange(keys);
@@ -119,10 +135,10 @@ function ShortcutField({ label, value, other, onChange }: {
     <div className="flex items-center justify-between gap-2 py-0.5">
       <span>{label}{hint && <span className="block text-[0.9em] text-berry">{hint}</span>}</span>
       <button
-        className={`btn shrink-0 text-[0.85em] ${recording ? "btn-on" : ""}`} aria-label={`${label}: ${value}. Change`}
+        className={`btn shrink-0 text-[0.85em] ${recording ? "btn-on" : ""}`} aria-label={t("{label}: {keys}. Change", { label, keys: value })}
         onClick={() => { setHint(""); setRecording(true); }} onKeyDown={onKeyDown} onBlur={() => setRecording(false)}
       >
-        {recording ? "Press keys…" : value}
+        {recording ? t("Press keys…") : value}
       </button>
     </div>
   );
@@ -133,14 +149,14 @@ function GameSettings() {
   const [path, setPath] = useState(settings.gamePath ?? "");
   if (!knowledge) return null;
   return (
-    <Panel title="Game art and texts">
+    <Panel title={t("Game art and texts")}>
       <p>
         {knowledge.source === "game"
-          ? `Using data from your copy of Stardew Valley ${knowledge.gameVersion ?? ""}.`
-          : "Using the built-in data, without portraits, sprites or item descriptions."}
+          ? t("Using data from your copy of Stardew Valley {version}.", { version: knowledge.gameVersion ?? "" })
+          : t("Using the built-in data, without portraits, sprites or item descriptions.")}
       </p>
       <p className="text-[0.9em] text-ink-soft">
-        {knowledge.gamePath ? `Found at ${knowledge.gamePath}` : "Stardew Valley was not found. Enter its folder below."}
+        {knowledge.gamePath ? t("Found at {path}", { path: knowledge.gamePath }) : t("Stardew Valley was not found. Enter its folder below.")}
       </p>
       <form
         className="mt-2 flex gap-1"
@@ -149,11 +165,11 @@ function GameSettings() {
           void updateSettings({ gamePath: path.trim() || null }).then(refreshKnowledge);
         }}
       >
-        <input className="field" aria-label="Game folder" placeholder="Game folder (blank: find it for me)" value={path} onChange={(e) => setPath(e.target.value)} />
-        <button className="btn">Save</button>
+        <input className="field" aria-label={t("Game folder")} placeholder={t("Game folder (blank: find it for me)")} value={path} onChange={(e) => setPath(e.target.value)} />
+        <button className="btn">{t("Save")}</button>
       </form>
       <button className="btn btn-primary mt-2" disabled={importing || !knowledge.gamePath} onClick={() => void importGame()}>
-        {importing ? "Importing…" : "Import from game"}
+        {t(importing ? "Importing…" : "Import from game")}
       </button>
     </Panel>
   );

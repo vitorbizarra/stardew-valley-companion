@@ -40,9 +40,29 @@ pub enum SourceMode {
     Manual,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Language {
+    #[default]
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "pt-BR")]
+    Portuguese,
+}
+
+impl Language {
+    /// The code the frontend and the game's file names use.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Portuguese => "pt-BR",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
+    pub language: Language,
     pub toggle_shortcut: String,
     pub click_through_shortcut: String,
     pub opacity: f64,
@@ -61,6 +81,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: Language::default(),
             toggle_shortcut: "Ctrl+Shift+Tab".into(),
             click_through_shortcut: "Ctrl+Shift+X".into(),
             opacity: 1.0,
