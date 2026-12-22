@@ -24,6 +24,7 @@ pub fn run() {
         // Must come first: a second launch only brings up the running overlay.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| report(overlay::show(app))))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(overlay::WINDOW_STATE)
@@ -57,6 +58,8 @@ pub fn run() {
             commands::knowledge_status,
             commands::decode_game_assets,
             commands::apply_import,
+            commands::check_update,
+            commands::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("could not start Stardew Valley Companion");

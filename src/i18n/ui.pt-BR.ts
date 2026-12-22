@@ -306,6 +306,22 @@ export const UI_PT = {
   "Importing…": "Importando…",
   "Import from game": "Importar do jogo",
 
+  // App updates
+  "Version {version} is available": "A versão {version} está disponível",
+  "The app closes, updates and opens again. Your data is kept.": "O app fecha, atualiza e abre de novo. Seus dados são mantidos.",
+  "Update": "Atualizar",
+  "Updating…": "Atualizando…",
+  "Later": "Depois",
+  "Could not update. {error}": "Não foi possível atualizar. {error}",
+  "App updates": "Atualizações do app",
+  "You have version {version}.": "Você tem a versão {version}.",
+  "Look for new versions": "Procurar novas versões",
+  "Asks GitHub when the app opens and once a day. This is the only use of the internet.": "Consulta o GitHub quando o app abre e uma vez por dia. É o único uso da internet.",
+  "Check now": "Procurar agora",
+  "Checking…": "Procurando…",
+  "This is the latest version.": "Esta é a versão mais recente.",
+  "Could not check. Are you online?": "Não foi possível procurar. Você está conectado à internet?",
+
   // Errors sent by the Rust side
   "Stardew Valley was not found on this computer": "O Stardew Valley não foi encontrado neste computador",
   "the import produced no entries": "a importação não gerou nenhum registro",

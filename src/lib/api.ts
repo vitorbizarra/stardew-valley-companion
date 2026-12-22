@@ -47,6 +47,7 @@ export interface Settings {
   notifyFestivals: boolean;
   notifySeasonal: boolean;
   notifyReminders: boolean;
+  checkUpdates: boolean;
 }
 
 export interface SaveSlot {
@@ -65,6 +66,11 @@ export interface KnowledgeStatus {
   importAvailable: boolean;
   /** The imported art is what this version of the app expects. */
   artCurrent: boolean;
+}
+
+export interface AvailableUpdate {
+  version: string;
+  notes: string;
 }
 
 export interface SearchHit {
@@ -113,6 +119,10 @@ export const api = {
   /** `sprites` are images that belong to no entry, by id. */
   applyImport: (entries: EntryInput[], sprites: Record<string, SpriteRef>, gameVersion: string | null, language: Language) =>
     invoke<void>("apply_import", { entries, sprites, gameVersion, language }),
+
+  checkUpdate: () => invoke<AvailableUpdate | null>("check_update"),
+  /** The app closes and opens again when this works. */
+  installUpdate: () => invoke<void>("install_update"),
 };
 
 export const spriteUrl = (entryId: string) => `http://sprite.localhost/${encodeURIComponent(entryId)}`;

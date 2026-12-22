@@ -8,7 +8,7 @@ import { UI_SPRITES } from "../import/icons.ts";
 import { MAP_SPRITES } from "../import/maps.ts";
 import { transform } from "../import/transform.ts";
 import { api } from "./api.ts";
-import type { GameState, KnowledgeStatus, PlayerDocuments, Settings } from "./api.ts";
+import type { AvailableUpdate, GameState, KnowledgeStatus, PlayerDocuments, Settings } from "./api.ts";
 import { bundleItemIds, farmBundles } from "./bundles.ts";
 import { noticesFor } from "./notices.ts";
 import type { CalendarData, Notice } from "./notices.ts";
@@ -27,6 +27,7 @@ export interface Route {
 const EMPTY_DOCUMENTS: PlayerDocuments = { pins: [], dismissedNotices: [], bundleProgress: [], objectives: [] };
 /** Old in-game days never come back often enough to matter. */
 const MAX_DISMISSED = 200;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Companion {
   game: GameState;
@@ -52,6 +53,10 @@ interface Companion {
   importing: boolean;
   importGame: () => Promise<void>;
   refreshKnowledge: () => Promise<void>;
+  /** A newer version of the app, once one is found. */
+  update: AvailableUpdate | null;
+  /** Resolves to whether there is a newer version; rejects when offline. */
+  checkUpdate: () => Promise<boolean>;
   route: Route;
   canGoBack: boolean;
   goTo: (page: Page) => void;
@@ -225,6 +230,22 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     }
   }, [importGame, reportError]);
 
+  const [update, setUpdate] = useState<AvailableUpdate | null>(null);
+  const checkUpdate = useCallback(async () => {
+    const found = await api.checkUpdate();
+    setUpdate(found);
+    return found !== null;
+  }, []);
+  const { checkUpdates } = settings;
+  useEffect(() => {
+    if (!checkUpdates) return;
+    // Being offline is normal, so only a check made by hand reports failures.
+    const check = () => void checkUpdate().catch(console.warn);
+    check();
+    const timer = setInterval(check, DAY_MS);
+    return () => clearInterval(timer);
+  }, [checkUpdates, checkUpdate]);
+
   const setManualDate = useCallback(async (date: GameDate) => {
     try {
       await api.setManualDate(date);
@@ -275,6 +296,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
       value={{
         game, date, settings, updateSettings, setManualDate, documents, updateDocument, togglePin, notices, dismissNotice,
         calendar, farmBundles: ownBundles, knowledge, gameArt, revision, importing, importGame, refreshKnowledge,
+        update, checkUpdate,
         route: history.at(-1)!, canGoBack: history.length > 1, goTo, openEntry, showOnMap, goBack,
         error, reportError, clearError,
       }}

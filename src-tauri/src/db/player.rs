@@ -78,6 +78,8 @@ pub struct Settings {
     pub notify_festivals: bool,
     pub notify_seasonal: bool,
     pub notify_reminders: bool,
+    /// Look for a new version of the app when it starts, and daily.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -96,6 +98,7 @@ impl Default for Settings {
             notify_festivals: true,
             notify_seasonal: true,
             notify_reminders: true,
+            check_updates: true,
         }
     }
 }

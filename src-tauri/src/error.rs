@@ -12,6 +12,8 @@ pub enum AppError {
     Json(#[from] serde_json::Error),
     #[error("window error: {0}")]
     Tauri(#[from] tauri::Error),
+    #[error("update error: {0}")]
+    Update(#[from] tauri_plugin_updater::Error),
     #[error("could not read game asset {asset}: {reason}")]
     Asset { asset: String, reason: String },
     #[error("{0}")]

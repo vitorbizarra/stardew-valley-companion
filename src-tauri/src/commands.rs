@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, State};
+use tauri_plugin_updater::UpdaterExt;
 
 use crate::db::{
     Entry, EntryInput, KnowledgeDb, KnowledgeMeta, Language, PlayerDb, PlayerKey, SearchHit, Settings,
@@ -185,4 +186,36 @@ pub fn apply_import(
 
 fn require_game(player: &PlayerDb) -> Result<std::path::PathBuf> {
     game_dir(player)?.ok_or_else(|| AppError::msg("Stardew Valley was not found on this computer"))
+}
+
+// App updates
+
+#[derive(Serialize)]
+pub struct AvailableUpdate {
+    version: String,
+    /// What changed, in plain text.
+    notes: String,
+}
+
+/// The only command that reaches the internet, together with `install_update`.
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<AvailableUpdate>> {
+    let update = app.updater()?.check().await?;
+    Ok(update.map(|update| AvailableUpdate {
+        version: update.version,
+        notes: update.body.unwrap_or_default(),
+    }))
+}
+
+/// Downloads the new version, checks its signature and runs the installer. On
+/// Windows the app closes here and the installer opens it again.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<()> {
+    let update = app
+        .updater()?
+        .check()
+        .await?
+        .ok_or_else(|| AppError::msg("this is already the latest version"))?;
+    update.download_and_install(|_, _| {}, || {}).await?;
+    app.restart()
 }

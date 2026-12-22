@@ -30,6 +30,13 @@
       "csp": "default-src 'self'; img-src 'self' data: http://sprite.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/vitorbizarra/stardew-valley-companion/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMyODRENzkzRTlEQUFDMEUKUldRT3JOcnBrOWVFd2tqT0FGQUs2eGlGNjJIdFNPMUJXYTlQWllDV1E1VlNBNkVyb21xeHZwdVoK",
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

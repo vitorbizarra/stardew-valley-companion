@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { DateEditor } from "../components/DateEditor.tsx";
@@ -44,6 +45,7 @@ export function SettingsPage() {
         <Check label={t("Plain, easier to read font")} checked={settings.readableFont} onChange={(on) => void updateSettings({ readableFont: on })} />
       </Panel>
       <GameSettings />
+      <UpdateSettings />
     </div>
   );
 }
@@ -187,6 +189,30 @@ function GameSettings() {
       <button className="btn btn-primary mt-2" disabled={importing || !knowledge.gamePath} onClick={() => void importGame()}>
         {t(importing ? "Importing…" : "Import from game")}
       </button>
+    </Panel>
+  );
+}
+
+function UpdateSettings() {
+  const { settings, updateSettings, update, checkUpdate, reportError } = useCompanion();
+  const [version, setVersion] = useState("");
+  const [state, setState] = useState<"idle" | "checking" | "latest" | "failed">("idle");
+  useEffect(() => void getVersion().then(setVersion, reportError), [reportError]);
+  const check = () => {
+    setState("checking");
+    checkUpdate().then((found) => setState(found ? "idle" : "latest"), () => setState("failed"));
+  };
+  return (
+    <Panel title={t("App updates")}>
+      <p>{t("You have version {version}.", { version })}</p>
+      <Check label={t("Look for new versions")} checked={settings.checkUpdates} onChange={(checkUpdates) => void updateSettings({ checkUpdates })} />
+      <p className="text-[0.9em] text-ink-soft">{t("Asks GitHub when the app opens and once a day. This is the only use of the internet.")}</p>
+      <button className="btn mt-2" disabled={state === "checking"} onClick={check}>{t(state === "checking" ? "Checking…" : "Check now")}</button>
+      <p role="status" className="mt-1">
+        {update ? t("Version {version} is available", { version: update.version })
+          : state === "latest" ? t("This is the latest version.")
+          : state === "failed" ? t("Could not check. Are you online?") : null}
+      </p>
     </Panel>
   );
 }

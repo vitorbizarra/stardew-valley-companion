@@ -6,6 +6,7 @@ import { Icon } from "./components/Icon.tsx";
 import type { IconName } from "./components/Icon.tsx";
 import { SearchPalette } from "./components/SearchPalette.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
+import { UpdateNotice } from "./components/UpdateNotice.tsx";
 import { t } from "./i18n/index.ts";
 import type { Message } from "./i18n/index.ts";
 import { api } from "./lib/api.ts";
@@ -102,6 +103,7 @@ export function App() {
                 <button aria-label={t("Dismiss error")} onClick={clearError}><Icon name="close" size={24} /></button>
               </div>
             )}
+            <UpdateNotice />
             {canGoBack && (
               <button className="btn mb-3 text-[0.85em]" onClick={goBack}><Icon name="back" size={24} /> {t("Back")}</button>
             )}
