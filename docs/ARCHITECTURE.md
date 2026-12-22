@@ -11,6 +11,7 @@ An offline overlay for Stardew Valley: Tauri 2 (Rust) + React + TypeScript + SQL
 | WikiService, SearchService | `src-tauri/src/db/knowledge.rs` | Entries, sprites and FTS5 search |
 | SettingsService, player data | `src-tauri/src/db/player.rs` | Settings, pins, dismissed notices, bundle progress, to-do list |
 | Game import | `src-tauri/src/game/`, `src/import/` | Reads the installed game's XNB files |
+| Bundles | `src/lib/bundles.ts` | Parses bundle data from the game and from the save |
 | CalendarService | `src/lib/calendar.ts` | Date arithmetic, routines, harvest counts |
 | NotificationService | `src/lib/notices.ts` | What to tell the player today |
 
@@ -31,6 +32,12 @@ manual date: another farm was loaded but not slept in yet, and multiplayer guest
 
 The app is not a mod and needs none, by choice. The cost is that the time of day is unknown.
 Reading game memory was rejected: it breaks with each update and looks like cheating software.
+
+### Where the bundles come from
+
+The full save, next to `SaveGameInfo`, holds the farm's bundle list (`bundleData`, remixed or not) and
+the donations (`bundles`). Rust extracts both when the save changes; `src/lib/bundles.ts` turns them into
+entries that replace the standard ones with the same id. Ticks made by hand are kept per farm.
 
 ### Where the encyclopedia comes from
 
@@ -58,7 +65,8 @@ Both are in `%APPDATA%\com.stardewcompanion.overlay`.
   editors, where it means "previous tab". It can be changed in Settings.
 - **Pause**: the game may pause when the overlay takes focus, depending on its own
   "Pause when game window is inactive" option.
-- **Community Center**: standard bundles only. Remixed bundles are stored per save and are not read yet.
+- **Community Center**: without a save (date set by hand, or a multiplayer guest) only the standard
+  bundles are known. Donations made today show up after sleeping, so the player can tick them early.
 - **Routines** ignore marriage, hearts and story events, so the UI says they can change.
 - **Maps**: locations are described in text; there are no map images yet.
 - **Language**: English only.
@@ -67,8 +75,8 @@ Both are in `%APPDATA%\com.stardewcompanion.overlay`.
 
 | Phase | State |
 | --- | --- |
-| 1. Foundation | Working in development mode; release build not yet verified |
-| 2. Core experience | Working in development mode; release build not yet verified |
-| 3. Wiki | Working in development mode; release build not yet verified. Missing: maps, remixed bundles |
-| 4. Game integration | Working in development mode; release build not yet verified. Date from the save file, with a manual fallback |
+| 1. Foundation | Working |
+| 2. Core experience | Working |
+| 3. Wiki | Working. Missing: maps |
+| 4. Game integration | Working. Date and bundles from the save file, with a manual fallback |
 | 5. Polish | Not started: performance measurements, more art, customization |

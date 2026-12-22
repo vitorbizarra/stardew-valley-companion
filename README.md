@@ -3,8 +3,8 @@
 An offline, always-on-top journal for Stardew Valley. Press **Ctrl+Shift+Tab** to see today's date,
 birthdays and festivals, and **Ctrl+K** inside it to search the encyclopedia.
 
-> Status: first implementation, checked in development mode only (no installer yet). See the roadmap in
-> [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> Status: first implementation. The release build runs; its installer has not been tried yet. See the
+> roadmap in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Run it
 
@@ -32,8 +32,8 @@ Closing the window hides it; quit from the tray icon.
 
 ## How it follows your game
 
-It is a separate program, not a mod: it reads the date from your save file and changes nothing in the
-game. The time of day is not in the save, so it is not shown.
+It is a separate program, not a mod: it reads the date and the Community Center bundles from your save
+file and changes nothing in the game. The time of day is not in the save, so it is not shown.
 
 ---
 
