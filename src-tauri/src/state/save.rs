@@ -1,10 +1,11 @@
-//! Reads the date from `SaveGameInfo`.
+//! Reads the date from `SaveGameInfo`, and the bundles from the full save beside it.
 //!
 //! The game only saves overnight, right after the date advances. The latest
 //! save therefore holds the day being played. It cannot reveal the time of day,
 //! and it is wrong in two cases: another farm was loaded but not slept in yet,
 //! or the player is a guest on someone else's farm.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -27,6 +28,18 @@ pub struct SaveSlot {
     pub modified: u64,
 }
 
+/// A Community Center bundle, as this farm has it (they can be remixed).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedBundle {
+    /// Room and number, such as `Pantry/0`.
+    pub key: String,
+    /// Same format as the game's `Data/Bundles`; the frontend parses both.
+    pub line: String,
+    /// By slot. The game stores more flags than there are items.
+    pub donated: Vec<bool>,
+}
+
 #[derive(Default)]
 pub struct SaveProvider {
     pub slot: Option<String>,
@@ -40,7 +53,7 @@ impl GameStateProvider for SaveProvider {
         if let Some(slot) = &self.slot {
             files.retain(|(id, _, _)| id == slot);
         }
-        let Some((_, path, modified)) = files.into_iter().max_by_key(|(_, _, modified)| *modified)
+        let Some((id, path, modified)) = files.into_iter().max_by_key(|(_, _, modified)| *modified)
         else {
             return Ok(None);
         };
@@ -50,7 +63,7 @@ impl GameStateProvider for SaveProvider {
             }
         }
 
-        match read_snapshot(&path) {
+        match read_snapshot(&id, &path) {
             Ok(snapshot) => {
                 self.cache = Some((path, modified, snapshot.clone()));
                 Ok(Some(snapshot))
@@ -66,7 +79,7 @@ impl GameStateProvider for SaveProvider {
     }
 }
 
-fn read_snapshot(path: &Path) -> Result<Snapshot> {
+fn read_snapshot(id: &str, path: &Path) -> Result<Snapshot> {
     let xml = fs::read_to_string(path)?;
     let date =
         parse_date(&xml).ok_or_else(|| AppError::msg("the save file has no readable date"))?;
@@ -75,7 +88,41 @@ fn read_snapshot(path: &Path) -> Result<Snapshot> {
         date,
         farm: tag_text(&xml, "farmName"),
         farmer: tag_text(&xml, "name"),
+        save_id: Some(id.to_owned()),
+        // The date matters more: without the full save the UI shows standard bundles.
+        bundles: fs::read_to_string(path.with_file_name(id))
+            .map(|save| parse_bundles(&save))
+            .unwrap_or_default(),
     })
+}
+
+fn parse_bundles(xml: &str) -> Vec<SavedBundle> {
+    let items = |tag| section(xml, tag).unwrap_or_default().split("<item>").skip(1);
+    let donations: HashMap<String, Vec<bool>> = items("bundles")
+        .filter_map(|item| {
+            let flags = item
+                .split("<boolean>")
+                .skip(1)
+                .map(|flag| flag.starts_with("true"))
+                .collect();
+            Some((tag_text(item, "int")?, flags))
+        })
+        .collect();
+    items("bundleData")
+        .filter_map(|item| {
+            let key = tag_text(item, "string")?;
+            let line = tag_text(section(item, "value")?, "string")?;
+            let number = key.rsplit('/').next()?;
+            let donated = donations.get(number).cloned().unwrap_or_default();
+            Some(SavedBundle { key, line, donated })
+        })
+        .collect()
+}
+
+/// Everything inside the first `<tag>`.
+fn section<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let (_, rest) = xml.split_once(&format!("<{tag}>"))?;
+    Some(rest.split_once(&format!("</{tag}>"))?.0)
 }
 
 pub fn list() -> Result<Vec<SaveSlot>> {
@@ -109,8 +156,12 @@ fn info_files() -> Result<Vec<(String, PathBuf, SystemTime)>> {
     let mut files = Vec::new();
     for entry in fs::read_dir(dir)?.flatten() {
         let path = entry.path().join(INFO_FILE);
-        if let Ok(modified) = fs::metadata(&path).and_then(|meta| meta.modified()) {
-            files.push((entry.file_name().to_string_lossy().into_owned(), path, modified));
+        let id = entry.file_name().to_string_lossy().into_owned();
+        let modified = |path: &Path| fs::metadata(path).and_then(|meta| meta.modified()).ok();
+        if let Some(info_modified) = modified(&path) {
+            // The two files are written one after the other; notice the later one.
+            let latest = modified(&path.with_file_name(&id)).map_or(info_modified, |m| m.max(info_modified));
+            files.push((id, path, latest));
         }
     }
     Ok(files)
@@ -152,6 +203,22 @@ mod tests {
     fn reads_date_and_names() {
         assert_eq!(parse_date(XML), Some(GameDate { year: 1, season: 2, day: 13 }));
         assert_eq!(tag_text(XML, "name").as_deref(), Some("Ana & Leo"));
+    }
+
+    #[test]
+    fn reads_bundles_and_donations() {
+        let xml = "<SaveGame><bundles><item><key><int>1</int></key><value><ArrayOfBoolean>\
+            <boolean>true</boolean><boolean>false</boolean></ArrayOfBoolean></value></item></bundles>\
+            <bundleData><item><key><string>Pantry/1</string></key><value><string>Rare Crops/O 1 1/\
+            454 1 0 417 1 0/2/1</string></value></item><item><key><string>Vault/23</string></key>\
+            <value><string>2,500g/O 220 3/-1 2500 2500/4</string></value></item></bundleData></SaveGame>";
+        let bundles = parse_bundles(xml);
+        assert_eq!(bundles.len(), 2);
+        assert_eq!(bundles[0].key, "Pantry/1");
+        assert_eq!(bundles[0].line, "Rare Crops/O 1 1/454 1 0 417 1 0/2/1");
+        assert_eq!(bundles[0].donated, [true, false]);
+        assert!(bundles[1].donated.is_empty());
+        assert!(parse_bundles("<SaveGame><bundleData>").is_empty());
     }
 
     #[test]

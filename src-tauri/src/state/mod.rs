@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::db::{PlayerDb, SourceMode};
 use crate::error::{AppError, Result};
 
-pub use save::SaveSlot;
+pub use save::{SaveSlot, SavedBundle};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 pub const CHANGED_EVENT: &str = "game-state";
@@ -49,6 +49,10 @@ pub struct Snapshot {
     pub date: GameDate,
     pub farm: Option<String>,
     pub farmer: Option<String>,
+    /// Save folder name.
+    pub save_id: Option<String>,
+    /// Empty when the source cannot tell.
+    pub bundles: Vec<SavedBundle>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -75,6 +79,8 @@ impl GameStateProvider for ManualProvider<'_> {
             date,
             farm: None,
             farmer: None,
+            save_id: None,
+            bundles: Vec::new(),
         }))
     }
 }
