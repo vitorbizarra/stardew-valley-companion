@@ -1,0 +1,93 @@
+/** Typed access to the Rust commands in src-tauri/src/commands.rs. */
+import { invoke } from "@tauri-apps/api/core";
+import type { Entry, EntryInput, EntryOf, GameDate, Kind } from "./types.ts";
+
+export interface Snapshot {
+  source: "save" | "manual";
+  date: GameDate;
+  farm: string | null;
+  farmer: string | null;
+}
+
+export interface GameState {
+  snapshot: Snapshot | null;
+  warning: string | null;
+}
+
+export interface Settings {
+  toggleShortcut: string;
+  clickThroughShortcut: string;
+  opacity: number;
+  readableFont: boolean;
+  sourceMode: "auto" | "manual";
+  saveSlot: string | null;
+  gamePath: string | null;
+  notifyBirthdays: boolean;
+  notifyFestivals: boolean;
+  notifySeasonal: boolean;
+  notifyReminders: boolean;
+}
+
+export interface SaveSlot {
+  id: string;
+  farm: string | null;
+  farmer: string | null;
+  date: GameDate | null;
+  modified: number;
+}
+
+export interface KnowledgeStatus {
+  source: "seed" | "game";
+  gameVersion: string | null;
+  gamePath: string | null;
+  importAvailable: boolean;
+}
+
+export interface SearchHit {
+  id: string;
+  kind: Kind;
+  name: string;
+  subtitle: string;
+}
+
+export interface Objective {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface PlayerDocuments {
+  pins: string[];
+  dismissedNotices: string[];
+  bundleProgress: string[];
+  objectives: Objective[];
+}
+
+export const api = {
+  hideOverlay: () => invoke<void>("hide_overlay"),
+  enableClickThrough: () => invoke<void>("enable_click_through"),
+  shortcutErrors: () => invoke<string[]>("shortcut_errors"),
+
+  gameState: () => invoke<GameState>("game_state"),
+  setManualDate: (date: GameDate) => invoke<void>("set_manual_date", { date }),
+  listSaves: () => invoke<SaveSlot[]>("list_saves"),
+
+  getSettings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  playerGet: <K extends keyof PlayerDocuments>(key: K) =>
+    invoke<PlayerDocuments[K] | null>("player_get", { key }),
+  playerSet: <K extends keyof PlayerDocuments>(key: K, value: PlayerDocuments[K]) =>
+    invoke<void>("player_set", { key, value }),
+
+  listEntries: <K extends Kind>(kinds: K[]) => invoke<EntryOf<K>[]>("list_entries", { kinds }),
+  getEntries: (ids: string[]) => invoke<Entry[]>("get_entries", { ids }),
+  search: (query: string) => invoke<SearchHit[]>("search", { query }),
+
+  knowledgeStatus: () => invoke<KnowledgeStatus>("knowledge_status"),
+  decodeGameAssets: (names: string[]) =>
+    invoke<{ assets: Record<string, unknown>; gameVersion: string | null }>("decode_game_assets", { names }),
+  applyImport: (entries: EntryInput[], gameVersion: string | null) =>
+    invoke<void>("apply_import", { entries, gameVersion }),
+};
+
+export const spriteUrl = (entryId: string) => `http://sprite.localhost/${encodeURIComponent(entryId)}`;
