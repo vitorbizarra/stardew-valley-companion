@@ -1,0 +1,74 @@
+# Architecture
+
+An offline overlay for Stardew Valley: Tauri 2 (Rust) + React + TypeScript + SQLite.
+
+## Modules
+
+| Module | Where | Does |
+| --- | --- | --- |
+| OverlayManager | `src-tauri/src/overlay.rs` | Show/hide, always on top, click-through, focus hand-off, global shortcuts |
+| GameStateProvider | `src-tauri/src/state/` | One trait, two sources: `save.rs` and the manual date |
+| WikiService, SearchService | `src-tauri/src/db/knowledge.rs` | Entries, sprites and FTS5 search |
+| SettingsService, player data | `src-tauri/src/db/player.rs` | Settings, pins, dismissed notices, bundle progress, to-do list |
+| Game import | `src-tauri/src/game/`, `src/import/` | Reads the installed game's XNB files |
+| CalendarService | `src/lib/calendar.ts` | Date arithmetic, routines, harvest counts |
+| NotificationService | `src/lib/notices.ts` | What to tell the player today |
+
+`src/lib/api.ts` is the only frontend file that calls Rust; it mirrors `src-tauri/src/commands.rs`.
+
+## Decisions
+
+### Where the date comes from
+
+In *automatic* mode the first source with an answer wins:
+
+1. **Save file.** `SaveGameInfo` in the most recently written save, or in a farm the player picks.
+2. **Manual date.** Also used exclusively when the player chooses "Set by hand".
+
+A day only ends by sleeping, and sleeping saves the game after advancing the date. So the save holds
+the day being played, not the previous one. It is wrong in two cases, both solved by a
+manual date: another farm was loaded but not slept in yet, and multiplayer guests, who have no save.
+
+The app is not a mod and needs none, by choice. The cost is that the time of day is unknown.
+Reading game memory was rejected: it breaks with each update and looks like cheating software.
+
+### Where the encyclopedia comes from
+
+The repository ships no game art or prose. `resources/seed.json` holds facts (names, prices, dates,
+places) plus descriptions written for this app, so everything works without the game installed.
+When the game is found, the app imports portraits, sprites and item descriptions from the player's
+own copy, read-only, and repeats that after a game update.
+
+One implementation shapes both: `src/import/transform.ts`. To rebuild the seed, see `tools/build-seed.ts`.
+
+Knowledge the game keeps in code (opening hours, advice, machine products) is in `src/import/curated.ts`.
+
+`schema.json` describes the game's data classes for version 1.6.15. If an update changes them, the
+import fails with a message, the previous data stays, and the schema has to be regenerated.
+
+### Two databases
+
+`knowledge.db` can be deleted at any time and is rebuilt. `player.db` is what the player would miss.
+Both are in `%APPDATA%\com.stardewcompanion.overlay`.
+
+## Known limits
+
+- **Exclusive fullscreen**: no ordinary window can draw over it. Use "Windowed borderless" or "Windowed".
+- **Shortcuts are global**: while the app runs, `Ctrl+Shift+Tab` no longer reaches browsers and
+  editors, where it means "previous tab". It can be changed in Settings.
+- **Pause**: the game may pause when the overlay takes focus, depending on its own
+  "Pause when game window is inactive" option.
+- **Community Center**: standard bundles only. Remixed bundles are stored per save and are not read yet.
+- **Routines** ignore marriage, hearts and story events, so the UI says they can change.
+- **Maps**: locations are described in text; there are no map images yet.
+- **Language**: English only.
+
+## Roadmap
+
+| Phase | State |
+| --- | --- |
+| 1. Foundation | Working in development mode; release build not yet verified |
+| 2. Core experience | Working in development mode; release build not yet verified |
+| 3. Wiki | Working in development mode; release build not yet verified. Missing: maps, remixed bundles |
+| 4. Game integration | Working in development mode; release build not yet verified. Date from the save file, with a manual fallback |
+| 5. Polish | Not started: performance measurements, more art, customization |
