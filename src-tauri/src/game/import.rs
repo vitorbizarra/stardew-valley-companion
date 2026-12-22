@@ -87,10 +87,14 @@ fn asset_error(asset: &str, reason: impl ToString) -> AppError {
 }
 
 fn crop(sheet: &Texture, sprite: &SpriteRef) -> Option<Vec<u8>> {
-    let columns = sheet.width.checked_div(sprite.width).filter(|n| *n > 0)?;
-    let left = (sprite.index % columns) * sprite.width;
-    let top = (sprite.index / columns) * sprite.height;
-    if top + sprite.height > sheet.height {
+    let (left, top) = match sprite.origin {
+        Some(origin) => origin,
+        None => {
+            let columns = sheet.width.checked_div(sprite.width).filter(|n| *n > 0)?;
+            ((sprite.index % columns) * sprite.width, (sprite.index / columns) * sprite.height)
+        }
+    };
+    if left + sprite.width > sheet.width || top + sprite.height > sheet.height {
         return None;
     }
     let mut out = Vec::with_capacity((sprite.width * sprite.height * 4) as usize);
@@ -129,10 +133,14 @@ mod tests {
     fn crops_by_index_and_unpremultiplies() {
         // 2x1 sheet of 1x1 sprites; the second is 50% alpha, premultiplied.
         let sheet = Texture { width: 2, height: 1, rgba: vec![1, 2, 3, 255, 64, 0, 0, 128] };
-        let sprite = |index| SpriteRef { texture: String::new(), index, width: 1, height: 1 };
+        let sprite =
+            |index| SpriteRef { texture: String::new(), index, origin: None, width: 1, height: 1 };
         assert_eq!(crop(&sheet, &sprite(0)), Some(vec![1, 2, 3, 255]));
         assert_eq!(crop(&sheet, &sprite(1)), Some(vec![127, 0, 0, 128]));
         assert_eq!(crop(&sheet, &sprite(2)), None);
+        let at = |origin| SpriteRef { origin: Some(origin), ..sprite(0) };
+        assert_eq!(crop(&sheet, &at((1, 0))), Some(vec![127, 0, 0, 128]));
+        assert_eq!(crop(&sheet, &at((2, 0))), None);
     }
 
     #[test]

@@ -149,7 +149,10 @@ export type Entry = EntryOf<Kind>;
 
 export interface SpriteRef {
   texture: string;
+  /** Position in a sheet of equally sized sprites. */
   index: number;
+  /** Top left corner, for art that is not on such a grid. Replaces `index`. */
+  origin?: [x: number, y: number];
   width: number;
   height: number;
 }

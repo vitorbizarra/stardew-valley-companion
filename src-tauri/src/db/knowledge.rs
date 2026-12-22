@@ -52,6 +52,8 @@ pub struct Entry {
 pub struct SpriteRef {
     pub texture: String,
     pub index: u32,
+    /// Top left corner, for art that is not on a regular grid.
+    pub origin: Option<(u32, u32)>,
     pub width: u32,
     pub height: u32,
 }
