@@ -92,7 +92,6 @@ Both are in `%APPDATA%\com.stardewcompanion.overlay`.
 - **Routines** ignore marriage, hearts and story events, so the UI says they can change.
 - **Maps**: only the two world maps, with the standard farm and without changes the player unlocks
   (the movie theater, island upgrades). There are no close-ups of each area.
-- **Language**: English only.
 
 ## Roadmap
 
