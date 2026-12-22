@@ -88,8 +88,13 @@ jobs:
 
       - name: Try updating from an older version
         run: |
+          # The port lets the script press the button. It is set in this build so that
+          # it does not depend on the environment of the runner.
+          $window = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).app.windows[0]
+          $window | Add-Member additionalBrowserArgs "--remote-debugging-port=9417"
           @{
             version = "0.0.1"
+            app = @{ windows = @($window) }
             plugins = @{ updater = @{
               endpoints = @("http://127.0.0.1:8123/latest.json")
               dangerousInsecureTransportProtocol = $true
