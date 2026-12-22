@@ -38,6 +38,8 @@
     line-height: 1.15;
     overflow: hidden;
     user-select: none;
+    /* The pixel font joins "fi" into something that reads like an "A". */
+    font-variant-ligatures: none;
   }
   h1, h2, h3, button, .font-pixel { font-family: var(--font-pixel); }
   h1, h2, h3 { font-weight: 600; line-height: 1.1; }
