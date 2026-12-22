@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/* Pixelify Sans draws 5 like S and 7 like 1. Dates must be unmistakable, so
+   digits come from VT323, scaled to match. */
+@font-face {
+  font-family: "Clear Digits";
+  src: url("@fontsource/vt323/files/vt323-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+30-39;
+  size-adjust: 128%;
+}
+
+@theme {
+  --color-ink: #3f1f0c;
+  --color-ink-soft: #74431d;
+  --color-parchment: #ffe9b8;
+  --color-parchment-deep: #f6d292;
+  --color-parchment-line: #d9a35c;
+  --color-wood: #a9632d;
+  --color-wood-light: #d8924b;
+  --color-wood-dark: #5b2f14;
+  --color-leaf: #477d2a;
+  --color-leaf-dark: #2c5418;
+  --color-straw: #f0b838;
+  --color-berry: #a5321f;
+
+  --font-pixel: "Clear Digits", "Pixelify Sans", ui-monospace, monospace;
+  --font-body: "VT323", ui-monospace, monospace;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    background: transparent;
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    /* VT323 is small for its size; this reads like a 15px sans-serif. */
+    font-size: 20px;
+    line-height: 1.15;
+    overflow: hidden;
+    user-select: none;
+  }
+  h1, h2, h3, button, .font-pixel { font-family: var(--font-pixel); }
+  h1, h2, h3 { font-weight: 600; line-height: 1.1; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.55; }
+  :focus-visible { outline: 3px solid var(--color-straw); outline-offset: 1px; }
+  img { image-rendering: pixelated; }
+
+  /* Accessibility option: same look, ordinary letters. */
+  .readable-font {
+    --font-pixel: "Segoe UI", system-ui, sans-serif;
+    --font-body: "Segoe UI", system-ui, sans-serif;
+  }
+  .readable-font body { font-size: 15px; line-height: 1.35; }
+
+  ::-webkit-scrollbar { width: 14px; }
+  ::-webkit-scrollbar-track { background: var(--color-wood-dark); border: 3px solid var(--color-wood); }
+  ::-webkit-scrollbar-thumb { background: var(--color-straw); border: 3px solid var(--color-wood-dark); }
+}
+
+@layer components {
+  /* Square corners notched by one "pixel", built from hard shadows. */
+  .wood-frame {
+    margin: 6px;
+    background-color: var(--color-wood);
+    background-image: repeating-linear-gradient(
+      0deg, transparent 0 22px, rgb(91 47 20 / 0.35) 22px 24px
+    );
+    box-shadow:
+      0 -3px 0 0 var(--color-wood-light), 0 3px 0 0 var(--color-wood-dark),
+      -3px 0 0 0 var(--color-wood-light), 3px 0 0 0 var(--color-wood-dark),
+      0 -6px 0 0 var(--color-ink), 0 6px 0 0 var(--color-ink),
+      -6px 0 0 0 var(--color-ink), 6px 0 0 0 var(--color-ink);
+  }
+  .parchment {
+    background-color: var(--color-parchment);
+    box-shadow: inset 0 0 0 3px var(--color-parchment-line), inset 0 -6px 0 0 var(--color-parchment-deep);
+  }
+  .panel {
+    background-color: var(--color-parchment-deep);
+    border: 3px solid var(--color-wood);
+    box-shadow: inset 2px 2px 0 0 #ffe3a6, inset -2px -2px 0 0 var(--color-parchment-line);
+  }
+  /* Inventory slot. */
+  .slot {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background-color: #ffd98f;
+    border: 3px solid var(--color-wood);
+    box-shadow: inset 2px 2px 0 0 var(--color-parchment-line);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 10px 6px;
+    color: var(--color-ink);
+    background-color: var(--color-parchment-deep);
+    border: 3px solid var(--color-wood-dark);
+    box-shadow: inset 2px 2px 0 0 #fff0c8, inset -2px -2px 0 0 var(--color-parchment-line);
+  }
+  .btn:hover:not(:disabled) { background-color: #ffe0a0; }
+  .btn:active:not(:disabled) { transform: translateY(2px); }
+  .btn-primary {
+    color: #fff8e0;
+    background-color: var(--color-leaf);
+    border-color: var(--color-leaf-dark);
+    box-shadow: inset 2px 2px 0 0 #79b04c, inset -2px -2px 0 0 #38651f;
+  }
+  .btn-primary:hover:not(:disabled) { background-color: #3f7025; }
+  .btn-on { background-color: var(--color-straw); }
+  .field {
+    width: 100%;
+    padding: 4px 8px;
+    color: var(--color-ink);
+    background-color: #fff6da;
+    border: 3px solid var(--color-wood);
+    user-select: text;
+  }
+  .link { color: var(--color-leaf-dark); text-decoration: underline; text-underline-offset: 3px; font-family: inherit; text-align: left; }
+  .link:hover { color: var(--color-berry); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice-in { animation: notice-in 240ms steps(4) both; }
+  @keyframes notice-in { from { transform: translateY(-8px); opacity: 0; } }
+}
