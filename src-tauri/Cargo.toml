@@ -1,0 +1,35 @@
+[package]
+name = "stardew-companion"
+version = "0.1.0"
+description = "Offline Stardew Valley companion overlay"
+edition = "2021"
+rust-version = "1.94"
+
+[lib]
+name = "stardew_companion_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+lzxd = "0.2.7"
+png = "0.18"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+winreg = "0.56"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
