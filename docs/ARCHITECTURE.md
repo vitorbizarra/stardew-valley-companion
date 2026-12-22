@@ -53,6 +53,15 @@ Knowledge the game keeps in code (opening hours, advice, machine products) is in
 `schema.json` describes the game's data classes for version 1.6.15. If an update changes them, the
 import fails with a message, the previous data stays, and the schema has to be regenerated.
 
+### Where the map comes from
+
+The pictures are the game's own menu maps (`LooseSprites/map*`), imported like sprites under `map:` ids,
+one per season for the valley. `Data/WorldMap` says where each place is; `src/import/maps.ts` links those
+areas to the app's locations. Without the game installed there is no picture, only the list of places.
+
+The interface is drawn with game art too: `src/import/icons.ts` lists the icons and menu boxes, and
+`.game-art` in `src/styles.css` applies them. Without the game, the app's own drawings and CSS stand in.
+
 ### Two databases
 
 `knowledge.db` can be deleted at any time and is rebuilt. `player.db` is what the player would miss.
@@ -68,7 +77,8 @@ Both are in `%APPDATA%\com.stardewcompanion.overlay`.
 - **Community Center**: without a save (date set by hand, or a multiplayer guest) only the standard
   bundles are known. Donations made today show up after sleeping, so the player can tick them early.
 - **Routines** ignore marriage, hearts and story events, so the UI says they can change.
-- **Maps**: locations are described in text; there are no map images yet.
+- **Maps**: only the two world maps, with the standard farm and without changes the player unlocks
+  (the movie theater, island upgrades). There are no close-ups of each area.
 - **Language**: English only.
 
 ## Roadmap
@@ -77,6 +87,6 @@ Both are in `%APPDATA%\com.stardewcompanion.overlay`.
 | --- | --- |
 | 1. Foundation | Working |
 | 2. Core experience | Working |
-| 3. Wiki | Working. Missing: maps |
+| 3. Wiki | Working. World map done; close-ups of each area are not planned yet |
 | 4. Game integration | Working. Date and bundles from the save file, with a manual fallback |
 | 5. Polish | Not started: performance measurements, more art, customization |
