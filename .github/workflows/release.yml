@@ -1,0 +1,61 @@
+# Pushing a tag such as v0.2.0 builds the installer and attaches it to a draft
+# release, which only becomes public when published by hand. See the README.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check that the tag matches the version
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "The tag is $env:GITHUB_REF_NAME, but package.json says $version"
+          }
+
+      - run: rustup update stable --no-self-update
+      - run: npm ci
+      - run: npm test
+      - run: npm run tauri build
+      - run: cargo test --locked
+        working-directory: src-tauri
+
+      - name: Try the installer
+        run: |
+          $setup = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
+          $run = Start-Process $setup -ArgumentList "/S" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "The installer failed with code $($run.ExitCode)" }
+          $app = "$env:LOCALAPPDATA/Stardew Valley Companion/stardew-companion.exe"
+          if (-not (Test-Path $app)) { throw "The app was not installed at $app" }
+          $process = Start-Process $app -PassThru
+          Start-Sleep -Seconds 10
+          if ($process.HasExited) { throw "The installed app closed with code $($process.ExitCode)" }
+          Stop-Process -Id $process.Id
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($setup.Name.Replace(' ', '.'))" | Out-File SHA256SUMS.txt -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME $setup.FullName SHA256SUMS.txt `
+            --draft --verify-tag --generate-notes --title "Stardew Valley Companion $env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
