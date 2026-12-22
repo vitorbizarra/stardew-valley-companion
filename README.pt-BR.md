@@ -39,8 +39,8 @@ usa os retratos, ícones e descrições dele. Foi feito com a versão 1.6.15.
 Para conferir o download, compare o resultado de `Get-FileHash <arquivo>` no PowerShell com o
 `SHA256SUMS.txt` da mesma versão.
 
-**Atualizar:** encerre o app pelo ícone da bandeja e execute o instalador novo. Suas configurações e
-anotações são mantidas.
+**Atualizar:** o app avisa quando há uma versão nova e a instala quando você clica em **Atualizar**. Suas
+configurações e anotações são mantidas.
 **Desinstalar:** Configurações do Windows > Aplicativos. O jogo e seus saves nunca são alterados.
 
 ## Como usar
@@ -67,7 +67,9 @@ Fechar a janela só a esconde. Para encerrar, clique com o botão direito no íc
 ## Privacidade
 
 O app apenas lê os arquivos do jogo e seus saves, e nunca os altera. O que ele guarda fica em
-`%APPDATA%\com.stardewcompanion.overlay`. Nada é enviado pela internet.
+`%APPDATA%\com.stardewcompanion.overlay`. O único uso da internet é perguntar ao
+GitHub se há uma versão nova, o que pode ser desligado em Configurações. Nada sobre você ou sua fazenda é
+enviado.
 
 ## Desenvolvimento
 

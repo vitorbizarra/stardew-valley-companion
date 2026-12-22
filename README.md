@@ -37,7 +37,8 @@ takes portraits, icons and item descriptions from it. It was made with version 1
 To check the download, compare the result of `Get-FileHash <file>` in PowerShell with `SHA256SUMS.txt`
 from the same release.
 
-**Update:** quit the app from the tray icon and run the new installer. Your settings and notes are kept.
+**Update:** the app tells you when there is a new version, and installs it when you press **Update**. Your
+settings and notes are kept.
 **Uninstall:** Windows Settings > Apps. Your game and saves are never touched.
 
 ## Use
@@ -64,7 +65,8 @@ Closing the window only hides it. To quit, right-click the icon in the Windows t
 ## Privacy
 
 The app only reads the game's files and your saves, and never changes them. What it stores stays in
-`%APPDATA%\com.stardewcompanion.overlay`. It sends nothing over the internet.
+`%APPDATA%\com.stardewcompanion.overlay`. The only use of the internet is asking GitHub whether there is a
+new version, which can be turned off in Settings. Nothing about you or your farm is sent.
 
 ## Development
 
@@ -81,15 +83,20 @@ How it works and what comes next: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Publish a release
 
-The version lives in `package.json`. With everything committed, on `main`:
+The version lives in `package.json`. Describe the new one in [CHANGELOG.md](CHANGELOG.md),
+commit everything, and on `main`:
 
 ```sh
 npm version minor            # or patch, or major: commits and creates the tag
 git push --follow-tags
 ```
 
-The [Release workflow](.github/workflows/release.yml) runs the tests, builds the installer, installs and
-opens it on a clean machine, and creates a **draft** release. Review it on GitHub and press **Publish**.
+The [Release workflow](.github/workflows/release.yml) runs the tests, builds and signs the installer, tries
+it on a clean machine, checks that an older version can update to it, and creates a **draft** release.
+Review it on GitHub and press **Publish**: from then on, installed apps offer the update.
+
+The signing key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`; its public half is in
+`src-tauri/tauri.conf.json`. Keep a backup: without it, installed apps refuse new versions.
 
 ## License
 

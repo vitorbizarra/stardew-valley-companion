@@ -75,6 +75,12 @@ areas to the app's locations. Without the game installed there is no picture, on
 The interface is drawn with game art too: `src/import/icons.ts` lists the icons and menu boxes, and
 `.game-art` in `src/styles.css` applies them. Without the game, the app's own drawings and CSS stand in.
 
+### Updates
+
+`tauri-plugin-updater` reads `latest.json` from the newest published GitHub release, when the app opens and
+once a day. Nothing is downloaded until the player agrees, and only installers signed with the project's key
+are accepted. `tools/try-update.ts` proves the whole path in the release workflow.
+
 ### Two databases
 
 `knowledge.db` can be deleted at any time and is rebuilt. `player.db` is what the player would miss.
