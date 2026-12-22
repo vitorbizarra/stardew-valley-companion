@@ -4,6 +4,7 @@
  * Pure and dependency-free: the app runs it on the player's own game files, and
  * `tools/build-seed.ts` runs it to produce the bundled offline seed.
  */
+import { moneyLabel, parseBundleLine } from "../lib/bundles.ts";
 import type {
   BundleData, CropData, EntryInput, FishData, ItemData, ItemSource, Kind, LocationData,
   RecipeData, Ref, ScheduleStop, Season, SpriteRef,
@@ -99,7 +100,6 @@ const TAG_LABELS: Record<string, string> = {
 const TYPE_LABELS: Record<string, string> = {
   Arch: "Artifact", Minerals: "Mineral", Ring: "Ring", Quest: "Quest item",
 };
-const QUALITY: Record<string, string> = { "1": "silver", "2": "gold", "3": "iridium" };
 const SCHEDULE_KEY =
   /^(?:(?:spring|summer|fall|winter)(?:_(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+))?|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+|rain)$/;
 
@@ -435,30 +435,27 @@ export function transform(assets: DecodedAssets): EntryInput[] {
 
   for (const [key, line] of Object.entries(table<string>("Data/Bundles"))) {
     const room = key.split("/")[0]!;
-    const fields = line.split("/");
+    const bundle = parseBundleLine(line);
     const id = `bundle:${key}`;
-    const name = `${fields[6] || fields[0]} Bundle`;
+    const name = `${bundle.displayName} Bundle`;
     const items: BundleData["items"] = [];
-    const parts = fields[2]!.split(" ");
-    for (let i = 0; i < parts.length; i += 3) {
-      const [itemId, count, quality] = [parts[i]!, Number(parts[i + 1]), parts[i + 2]!];
+    for (const { id: itemId, count, quality } of bundle.slots) {
       if (itemId === "-1") {
-        items.push({ name: `${count.toLocaleString("en-US")}g`, seasons: [] });
+        items.push({ name: moneyLabel(count), seasons: [] });
         continue;
       }
       const ref = looseRef(itemId, count);
       if (!ref) continue;
       const item = draft(itemId);
-      items.push({ ...ref, ...(QUALITY[quality] ? { quality: QUALITY[quality] } : {}), seasons: item?.data.seasons ?? [] });
+      items.push({ ...ref, ...(quality ? { quality } : {}), seasons: item?.data.seasons ?? [] });
       item?.data.bundles.push({ id, name });
     }
-    const [rewardType, rewardId, rewardCount] = fields[1]!.split(" ");
-    const reward = rewardId ? refTo(rewardId, Number(rewardCount), rewardType === "BO") : undefined;
+    const reward = bundle.reward && refTo(bundle.reward.id, bundle.reward.count, bundle.reward.big);
     out.push({
       id, kind: "bundle", name, subtitle: room, description: "",
       keywords: `community center bundle ${room} ${items.map((i) => i.name).join(" ")}`,
       sprite: null,
-      data: { room, needed: Number(fields[4]) || items.length, items, ...(reward ? { reward } : {}) },
+      data: { room, needed: bundle.needed ?? items.length, items, ...(reward ? { reward } : {}) },
     });
   }
 

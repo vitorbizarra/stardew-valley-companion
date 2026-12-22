@@ -2,11 +2,24 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Entry, EntryInput, EntryOf, GameDate, Kind } from "./types.ts";
 
+/** One Community Center bundle as the farm's save has it. */
+export interface SavedBundle {
+  /** "Pantry/0": room and number, as in the game's Data/Bundles. */
+  key: string;
+  line: string;
+  /** By slot. May be longer than the bundle's list of items. */
+  donated: boolean[];
+}
+
 export interface Snapshot {
   source: "save" | "manual";
   date: GameDate;
   farm: string | null;
   farmer: string | null;
+  /** The save folder's name; null when the date is set by hand. */
+  saveId: string | null;
+  /** Empty when the save cannot tell. */
+  bundles: SavedBundle[];
 }
 
 export interface GameState {
