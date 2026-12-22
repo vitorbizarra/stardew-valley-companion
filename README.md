@@ -21,6 +21,10 @@ Checks: `npm run typecheck` and `npm test`, and `cargo test` and `cargo clippy` 
 Set the game to **Windowed borderless** or **Windowed**: nothing can draw over exclusive fullscreen.
 Closing the window hides it; quit from the tray icon.
 
+## Language
+
+English or Brazilian Portuguese, in Settings. Names follow the game's official translation.
+
 ## Shortcuts
 
 | Keys | Action |

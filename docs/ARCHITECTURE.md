@@ -41,7 +41,7 @@ entries that replace the standard ones with the same id. Ticks made by hand are 
 
 ### Where the encyclopedia comes from
 
-The repository ships no game art or prose. `resources/seed.json` holds facts (names, prices, dates,
+The repository ships no game art or prose. `resources/seed.json` (and `seed.pt-BR.json`) holds facts (names, prices, dates,
 places) plus descriptions written for this app, so everything works without the game installed.
 When the game is found, the app imports portraits, sprites and item descriptions from the player's
 own copy, read-only, and repeats that after a game update.
@@ -52,6 +52,19 @@ Knowledge the game keeps in code (opening hours, advice, machine products) is in
 
 `schema.json` describes the game's data classes for version 1.6.15. If an update changes them, the
 import fails with a message, the previous data stays, and the schema has to be regenerated.
+
+### Languages
+
+English and Brazilian Portuguese, chosen in Settings (`language`). English text is the key: `t("Search")`
+looks it up in `src/i18n/ui.pt-BR.ts`, and the type checker rejects a text that is not there. Texts written
+for `src/import/` are translated in `content.pt-BR.ts`. Game terms follow the official translation.
+
+Names and descriptions come from the game's own `*.pt-BR.xnb` files, so changing the language imports again;
+without the game, the seed of that language is loaded. Season names, weekdays, room names and bundle names
+stay in English inside the code because the game uses them as keys: translate them only when showing them.
+
+To add a language: `LANGUAGES` in `src/i18n/index.ts`, its dictionaries, `Language` in
+`src-tauri/src/db/player.rs`, the tray labels in `lib.rs`, and `npm run build-seed`.
 
 ### Where the map comes from
 
