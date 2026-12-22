@@ -123,12 +123,17 @@ function EventDetails({ event }: { event: EntryOf<"event"> }) {
 }
 
 function LocationDetails({ location }: { location: EntryOf<"location"> }) {
-  const { date } = useCompanion();
+  const { date, knowledge, showOnMap } = useCompanion();
   const { data } = location;
   const stockNow = data.stock.filter((s) => !date || !s.seasons || s.seasons.includes(date.season));
   return (
     <>
       <Facts rows={[["Region", data.region], ["Hours", data.hours], ["Closed", data.closed]]} />
+      {data.spot && knowledge?.source === "game" && (
+        <button className="btn self-start text-[0.85em]" onClick={() => showOnMap(location.id)}>
+          <Icon name="map" size={16} /> Show on map
+        </button>
+      )}
       <RefPanel title="Lives here" refs={data.residents} />
       {stockNow.length > 0 && (
         <Panel title={date ? "Sold this season" : "Sold here"}>

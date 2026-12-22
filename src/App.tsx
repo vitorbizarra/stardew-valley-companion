@@ -16,12 +16,14 @@ import { EntryPage } from "./pages/EntryPage.tsx";
 import { Farming } from "./pages/Farming.tsx";
 import { Fishing } from "./pages/Fishing.tsx";
 import { Home } from "./pages/Home.tsx";
+import { MapPage } from "./pages/Map.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 import { Wiki } from "./pages/Wiki.tsx";
 
 const PAGES: { page: Page; label: string; icon: IconName; view: () => ReactNode }[] = [
   { page: "home", label: "Today", icon: "home", view: Home },
   { page: "wiki", label: "Wiki", icon: "book", view: Wiki },
+  { page: "map", label: "Map", icon: "map", view: MapPage },
   { page: "characters", label: "Characters", icon: "people", view: Characters },
   { page: "calendar", label: "Calendar", icon: "calendar", view: CalendarPage },
   { page: "fishing", label: "Fishing", icon: "fish", view: Fishing },
@@ -80,7 +82,7 @@ export function App() {
             {PAGES.map(({ page, label, icon }) => (
               <button
                 key={page} title={label} aria-label={label} aria-current={route.page === page ? "page" : undefined}
-                className={`btn h-11 px-0 ${route.page === page ? "btn-on" : ""}`}
+                className={`btn h-11 min-h-8 shrink px-0 ${route.page === page ? "btn-on" : ""}`}
                 onClick={() => goTo(page)}
               >
                 <Icon name={icon} size={24} accent={route.page === page ? "#fff6da" : "#e29a3c"} />

@@ -12,6 +12,8 @@ import type {
 import {
   CATEGORIES, CATEGORY_NOTES, EVENTS, HIDDEN_ITEMS, ITEM_NOTES, LOCATIONS, NPC_NOTES, OTHER_PLACES, RENAMED_ITEMS,
 } from "./curated.ts";
+import { mapSpot } from "./maps.ts";
+import type { RawMapRegion } from "./maps.ts";
 
 export type DecodedAssets = Record<string, unknown>;
 
@@ -190,10 +192,13 @@ export function transform(assets: DecodedAssets): EntryInput[] {
 
   const placeOf = new Map<string, Ref>();
   const locationData = new Map<string, LocationData>();
+  const worldMap = table<RawMapRegion>("Data/WorldMap");
   for (const place of LOCATIONS) {
     for (const map of place.maps) placeOf.set(map, { id: `location:${place.id}`, name: place.name });
+    const spot = mapSpot(worldMap, place.id);
     locationData.set(place.id, {
       region: place.region,
+      ...(spot ? { spot } : {}),
       ...(place.hours ? { hours: place.hours } : {}),
       ...(place.closed ? { closed: place.closed } : {}),
       residents: [], fish: [], forage: [], stock: [],

@@ -9,7 +9,7 @@ use crate::error::Result;
 
 const SCHEMA_VERSION: i64 = 1;
 /// Bump whenever `resources/seed.json` changes.
-const SEED_VERSION: &str = "1";
+const SEED_VERSION: &str = "2";
 const SEED_JSON: &str = include_str!("../../resources/seed.json");
 
 const SCHEMA: &str = "

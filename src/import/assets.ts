@@ -16,6 +16,7 @@ export const ASSETS: string[] = [
   "Data/Objects",
   "Data/Shops",
   "Data/TV/CookingChannel",
+  "Data/WorldMap",
   "Strings/1_6_Strings",
   "Strings/BigCraftables",
   "Strings/Characters",

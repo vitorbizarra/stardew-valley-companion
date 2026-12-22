@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ASSETS } from "../import/assets.ts";
+import { MAP_SPRITES } from "../import/maps.ts";
 import { transform } from "../import/transform.ts";
 import { api } from "./api.ts";
 import type { GameState, KnowledgeStatus, PlayerDocuments, Settings } from "./api.ts";
@@ -12,11 +13,13 @@ import type { CalendarData, Notice } from "./notices.ts";
 import type { Entry, EntryOf, GameDate, Kind } from "./types.ts";
 
 export type Page =
-  | "home" | "wiki" | "characters" | "calendar" | "fishing" | "farming" | "community" | "settings";
+  | "home" | "wiki" | "map" | "characters" | "calendar" | "fishing" | "farming" | "community" | "settings";
 export interface Route {
   page: Page;
   /** When set, this entry is shown on top of the page. */
   entryId?: string;
+  /** The location the map page points at. */
+  targetId?: string;
 }
 
 const EMPTY_DOCUMENTS: PlayerDocuments = { pins: [], dismissedNotices: [], bundleProgress: [], objectives: [] };
@@ -49,6 +52,7 @@ interface Companion {
   canGoBack: boolean;
   goTo: (page: Page) => void;
   openEntry: (id: string) => void;
+  showOnMap: (locationId: string) => void;
   goBack: () => void;
   error: string | null;
   reportError: (error: unknown) => void;
@@ -160,7 +164,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     setImporting(true);
     try {
       const { assets, gameVersion } = await api.decodeGameAssets(ASSETS);
-      await api.applyImport(transform(assets), gameVersion);
+      await api.applyImport(transform(assets), MAP_SPRITES, gameVersion);
       entryCache.clear();
       setRevision((n) => n + 1);
       setKnowledge(await api.knowledgeStatus());
@@ -231,6 +235,9 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
       return top.entryId === entryId ? routes : [...routes, { page: top.page, entryId }].slice(-50);
     });
   }, []);
+  const showOnMap = useCallback((targetId: string) => {
+    setHistory((routes) => [...routes, { page: "map" as const, targetId }].slice(-50));
+  }, []);
   const goBack = useCallback(() => setHistory((routes) => (routes.length > 1 ? routes.slice(0, -1) : routes)), []);
 
   return (
@@ -238,7 +245,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
       value={{
         game, date, settings, updateSettings, setManualDate, documents, updateDocument, togglePin, notices, dismissNotice,
         calendar, farmBundles: ownBundles, knowledge, revision, importing, importGame, refreshKnowledge,
-        route: history.at(-1)!, canGoBack: history.length > 1, goTo, openEntry, goBack,
+        route: history.at(-1)!, canGoBack: history.length > 1, goTo, openEntry, showOnMap, goBack,
         error, reportError, clearError,
       }}
     >

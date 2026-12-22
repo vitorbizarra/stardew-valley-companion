@@ -1,12 +1,14 @@
 //! Everything the frontend can ask for. Mirrored by `src/lib/api.ts`.
 
+use std::collections::HashMap;
+
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
 use crate::db::{
     Entry, EntryInput, KnowledgeDb, KnowledgeMeta, PlayerDb, PlayerKey, SearchHit, Settings,
-    SourceMode,
+    SourceMode, SpriteRef,
 };
 use crate::error::{AppError, Result};
 use crate::game::import::{self, DecodedAssets};
@@ -141,13 +143,16 @@ pub fn apply_import(
     knowledge: State<'_, KnowledgeDb>,
     player: State<'_, PlayerDb>,
     entries: Vec<EntryInput>,
+    sprites: HashMap<String, SpriteRef>,
     game_version: Option<String>,
 ) -> Result<()> {
     if entries.is_empty() {
         return Err(AppError::msg("the import produced no entries"));
     }
     let game = require_game(&player)?;
-    let sprites = import::build_sprites(&game, &entries)?;
+    let entry_sprites = entries.iter().filter_map(|e| Some((e.id.as_str(), e.sprite.as_ref()?)));
+    let other_sprites = sprites.iter().map(|(id, sprite)| (id.as_str(), sprite));
+    let sprites = import::build_sprites(&game, entry_sprites.chain(other_sprites))?;
     let version = game_version.unwrap_or_else(|| "unknown".into());
     let fingerprint = install::fingerprint(&game).unwrap_or_default();
     knowledge.replace_all(

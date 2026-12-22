@@ -1,6 +1,6 @@
 /** Typed access to the Rust commands in src-tauri/src/commands.rs. */
 import { invoke } from "@tauri-apps/api/core";
-import type { Entry, EntryInput, EntryOf, GameDate, Kind } from "./types.ts";
+import type { Entry, EntryInput, EntryOf, GameDate, Kind, SpriteRef } from "./types.ts";
 
 /** One Community Center bundle as the farm's save has it. */
 export interface SavedBundle {
@@ -99,8 +99,9 @@ export const api = {
   knowledgeStatus: () => invoke<KnowledgeStatus>("knowledge_status"),
   decodeGameAssets: (names: string[]) =>
     invoke<{ assets: Record<string, unknown>; gameVersion: string | null }>("decode_game_assets", { names }),
-  applyImport: (entries: EntryInput[], gameVersion: string | null) =>
-    invoke<void>("apply_import", { entries, gameVersion }),
+  /** `sprites` are images that belong to no entry, by id. */
+  applyImport: (entries: EntryInput[], sprites: Record<string, SpriteRef>, gameVersion: string | null) =>
+    invoke<void>("apply_import", { entries, sprites, gameVersion }),
 };
 
 export const spriteUrl = (entryId: string) => `http://sprite.localhost/${encodeURIComponent(entryId)}`;

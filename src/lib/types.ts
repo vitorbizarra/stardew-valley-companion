@@ -114,8 +114,20 @@ export interface BundleData {
   reward?: Ref;
 }
 
+export type MapId = "Valley" | "GingerIsland";
+
+/** A rectangle on a world map, in the image's own pixels. */
+export interface MapSpot {
+  map: MapId;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface LocationData {
   region: string;
+  spot?: MapSpot;
   hours?: string;
   closed?: string;
   residents: Ref[];

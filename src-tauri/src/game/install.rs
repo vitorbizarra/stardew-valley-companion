@@ -26,8 +26,8 @@ pub fn find_game(override_path: Option<&str>) -> Option<PathBuf> {
     candidates.into_iter().find(|path| is_game_dir(path))
 }
 
-/// Bump when `src/import/transform.ts` changes, so existing installs re-import.
-const IMPORT_VERSION: u32 = 1;
+/// Bump when what `src/import/` produces changes, so existing installs re-import.
+const IMPORT_VERSION: u32 = 2;
 
 /// Changes whenever a game update rewrites its item data.
 pub fn fingerprint(game: &Path) -> Option<String> {

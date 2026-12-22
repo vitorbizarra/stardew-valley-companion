@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::install::content_dir;
 use super::xnb::{self, Asset, DecodedFile, Texture};
-use crate::db::{EntryInput, SpriteRef};
+use crate::db::SpriteRef;
 use crate::error::{AppError, Result};
 
 #[derive(Serialize)]
@@ -39,12 +39,14 @@ pub fn decode_assets(game: &Path, names: &[String]) -> Result<DecodedAssets> {
     Ok(out)
 }
 
-/// Cuts every entry's sprite out of its sheet and encodes it as PNG.
-pub fn build_sprites(game: &Path, entries: &[EntryInput]) -> Result<Vec<(String, Vec<u8>)>> {
+/// Cuts every sprite out of its sheet and encodes it as PNG, under the given id.
+pub fn build_sprites<'a>(
+    game: &Path,
+    wanted: impl Iterator<Item = (&'a str, &'a SpriteRef)>,
+) -> Result<Vec<(String, Vec<u8>)>> {
     let mut sheets: HashMap<&str, Option<Texture>> = HashMap::new();
     let mut sprites = Vec::new();
-    for entry in entries {
-        let Some(sprite) = &entry.sprite else { continue };
+    for (id, sprite) in wanted {
         if !sheets.contains_key(sprite.texture.as_str()) {
             let texture = match load(game, &sprite.texture)? {
                 Some(DecodedFile { asset: Asset::Texture(texture), .. }) => Some(texture),
@@ -57,7 +59,7 @@ pub fn build_sprites(game: &Path, entries: &[EntryInput]) -> Result<Vec<(String,
             if let Some(rgba) = crop(sheet, sprite) {
                 let png = encode_png(sprite.width, sprite.height, &rgba)
                     .map_err(|e| asset_error(&sprite.texture, e))?;
-                sprites.push((entry.id.clone(), png));
+                sprites.push((id.to_owned(), png));
             }
         }
     }
