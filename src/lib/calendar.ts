@@ -1,6 +1,8 @@
 /** CalendarService: date arithmetic and formatting. Pure functions. */
+import { currentLanguage, t } from "../i18n/index.ts";
 import type { EntryOf, GameDate, ScheduleStop, Season } from "./types.ts";
 
+/** Also the names the game uses in its data; show them through `t`. */
 export const SEASONS = ["Spring", "Summer", "Fall", "Winter"] as const;
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 export const DAYS_PER_SEASON = 28;
@@ -26,19 +28,20 @@ export function weekday(day: number): (typeof WEEKDAYS)[number] {
 }
 
 export function formatDay(date: Pick<GameDate, "season" | "day">): string {
-  return `${SEASONS[date.season]} ${date.day}`;
+  return t("{season} {day}", { season: t(SEASONS[date.season]), day: date.day });
 }
 
-/** 1330 -> "1:30 pm". The game's day runs past midnight, up to 2600. */
+/** 1330 -> "1:30 pm", or "13:30" in Portuguese. The game's day runs past midnight, up to 2600. */
 export function formatTime(time: number): string {
   const hours = Math.floor(time / 100);
   const minutes = String(time % 100).padStart(2, "0");
+  if (currentLanguage() === "pt-BR") return `${hours % 24}:${minutes}`;
   const suffix = hours % 24 < 12 ? "am" : "pm";
   return `${hours % 12 || 12}:${minutes} ${suffix}`;
 }
 
 export function formatSeasons(seasons: Season[]): string {
-  return seasons.length === 0 || seasons.length === 4 ? "All year" : seasons.map((s) => SEASONS[s]).join(", ");
+  return seasons.length === 0 || seasons.length === 4 ? t("All year") : seasons.map((s) => t(SEASONS[s])).join(", ");
 }
 
 export const hasBirthday = (npc: EntryOf<"npc">, date: GameDate): boolean =>

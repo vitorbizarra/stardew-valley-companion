@@ -1,3 +1,4 @@
+import type { Language } from "../i18n/index.ts";
 import { NPC_NOTES } from "./curated.ts";
 
 /** Game files the transform reads, relative to the game's Content folder. */
@@ -25,3 +26,11 @@ export const ASSETS: string[] = [
   "Strings/StringsFromCSFiles",
   ...Object.keys(NPC_NOTES).map((name) => `Characters/schedules/${name}`),
 ];
+
+/** Files whose texts exist in every language, as "Strings/Objects.pt-BR". */
+const LOCALIZED = ASSETS.filter((name) => name.startsWith("Strings/") || name === "Data/Monsters");
+
+/** English is always included: it fills in whatever a translation lacks. */
+export function assetsFor(language: Language): string[] {
+  return language === "en" ? ASSETS : [...ASSETS, ...LOCALIZED.map((name) => `${name}.${language}`)];
+}

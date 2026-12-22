@@ -4,7 +4,9 @@
  * Pure and dependency-free: the app runs it on the player's own game files, and
  * `tools/build-seed.ts` runs it to produce the bundled offline seed.
  */
-import { moneyLabel, parseBundleLine } from "../lib/bundles.ts";
+import { gold, translate } from "../i18n/index.ts";
+import type { Language } from "../i18n/index.ts";
+import { anyOf, bundleName, moneyLabel, parseBundleLine } from "../lib/bundles.ts";
 import type {
   BundleData, CropData, EntryInput, FishData, ItemData, ItemSource, Kind, LocationData,
   RecipeData, Ref, ScheduleStop, Season, SpriteRef,
@@ -105,19 +107,24 @@ const TYPE_LABELS: Record<string, string> = {
 const SCHEDULE_KEY =
   /^(?:(?:spring|summer|fall|winter)(?:_(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+))?|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+|rain)$/;
 
-export function transform(assets: DecodedAssets): EntryInput[] {
+export function transform(assets: DecodedAssets, language: Language = "en"): EntryInput[] {
+  const tr = (value: string, vars?: Record<string, string | number>) => translate(language, value, vars);
+  /** Translated search words, added to the English ones. */
+  const also = (...words: string[]) => (language === "en" ? "" : ` ${words.map((word) => tr(word)).join(" ")}`);
+
   const table = <T>(name: string): Record<string, T> => {
     const value = assets[name];
     if (value === null || typeof value !== "object") throw new Error(`Game file ${name} is missing`);
     return value as Record<string, T>;
   };
 
-  const text = (value: string | null | undefined): string => {
+  const text = (value: string | null | undefined, wanted: Language = language): string => {
     if (!value) return "";
     const token = /^\[LocalizedText ([^:\s]+):([^\s\]]+)/.exec(value);
     if (!token) return value;
-    const strings = assets[token[1]!.replaceAll("\\", "/")] as Record<string, string> | undefined;
-    return strings?.[token[2]!] ?? "";
+    const file = token[1]!.replaceAll("\\", "/");
+    const lookUp = (name: string) => (assets[name] as Record<string, string> | null | undefined)?.[token[2]!];
+    return (wanted === "en" ? undefined : lookUp(`${file}.${wanted}`)) ?? lookUp(file) ?? "";
   };
 
   const objects = table<RawObject>("Data/Objects");
@@ -130,6 +137,9 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   interface Draft {
     kind: Kind;
     name: string;
+    /** English name and category, which the notes in curated.ts are listed under. */
+    english: string;
+    englishCategory: string;
     description: string;
     categoryId: number;
     data: ItemData;
@@ -140,7 +150,8 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   const drafts = new Map<string, Draft>();
 
   const addDraft = (id: string, raw: RawObject, big: boolean) => {
-    const name = RENAMED_ITEMS[id] ?? text(raw.DisplayName);
+    const renamed = RENAMED_ITEMS[id];
+    const name = renamed ? tr(renamed) : text(raw.DisplayName);
     const categoryId = raw.Category ?? 0;
     if (!name || categoryId === -999 || HIDDEN_ITEMS.has(id)) return;
     const category = CATEGORIES[String(categoryId)]
@@ -150,6 +161,8 @@ export function transform(assets: DecodedAssets): EntryInput[] {
     drafts.set(id, {
       kind: "item",
       name,
+      english: renamed ?? text(raw.DisplayName, "en"),
+      englishCategory: category,
       description: text(raw.Description),
       categoryId,
       optional: big,
@@ -157,7 +170,7 @@ export function transform(assets: DecodedAssets): EntryInput[] {
         ? { texture: raw.Texture ?? "TileSheets/Craftables", index: raw.SpriteIndex, width: 16, height: 32 }
         : { texture: raw.Texture ?? "Maps/springobjects", index: raw.SpriteIndex, width: 16, height: 16 },
       data: {
-        category,
+        category: tr(category),
         // Big craftables have a price field, but shops do not buy them.
         price: big ? 0 : raw.Price,
         ...(edibility > -300 && edibility !== 0 ? { energy: Math.ceil(edibility * 2.5) } : {}),
@@ -177,7 +190,7 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   };
   /** An item id, a negative category number, or a context tag. */
   const looseRef = (token: string, count?: number): Ref | undefined => {
-    const label = token.startsWith("-") ? CATEGORIES[token] && `Any ${CATEGORIES[token].toLowerCase()}` : TAG_LABELS[token];
+    const label = token.startsWith("-") ? CATEGORIES[token] && anyOf(CATEGORIES[token], language) : TAG_LABELS[token] && tr(TAG_LABELS[token]);
     return label ? { name: label, ...(count && count > 1 ? { count } : {}) } : refTo(token, count);
   };
   const addSource = (item: Draft, source: ItemSource) => {
@@ -194,18 +207,22 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   const locationData = new Map<string, LocationData>();
   const worldMap = table<RawMapRegion>("Data/WorldMap");
   for (const place of LOCATIONS) {
-    for (const map of place.maps) placeOf.set(map, { id: `location:${place.id}`, name: place.name });
+    for (const map of place.maps) placeOf.set(map, { id: `location:${place.id}`, name: tr(place.name) });
     const spot = mapSpot(worldMap, place.id);
     locationData.set(place.id, {
-      region: place.region,
+      region: tr(place.region),
       ...(spot ? { spot } : {}),
-      ...(place.hours ? { hours: place.hours } : {}),
-      ...(place.closed ? { closed: place.closed } : {}),
+      ...(place.hours ? { hours: tr(place.hours) } : {}),
+      ...(place.closed ? { closed: tr(place.closed) } : {}),
       residents: [], fish: [], forage: [], stock: [],
     });
   }
   const placeName = (map: string) =>
-    placeOf.get(map)?.name ?? OTHER_PLACES[map] ?? map.replace(/([a-z])([A-Z])/g, "$1 $2");
+    placeOf.get(map)?.name ?? tr(OTHER_PLACES[map] ?? map.replace(/([a-z])([A-Z])/g, "$1 $2"));
+  /** Fish bite here all year, whatever the season is in the valley. */
+  const islandPlaces = new Set(
+    LOCATIONS.filter((p) => p.name.startsWith("Ginger Island") || p.name === "Pirate Cove").map((p) => tr(p.name)),
+  );
   const dataFor = (map: string) => {
     const id = placeOf.get(map)?.id;
     return id ? locationData.get(id.slice("location:".length)) : undefined;
@@ -231,7 +248,9 @@ export function transform(assets: DecodedAssets): EntryInput[] {
         const own = raw ? (stock.UseObjectDataPrice ? raw.Price : raw.Price * 2) : 0;
         const price = Math.floor((stock.Price >= 0 ? stock.Price : own) * (stock.IgnoreShopPriceModifiers ? 1 : markup));
         if (stock.IsRecipe) {
-          recipeShops.set(id, `Sold at ${place.name}${price > 0 ? ` for ${price}g` : ""}`);
+          recipeShops.set(id, price > 0
+            ? tr("Sold at {place} for {price}", { place: tr(place.name), price: gold(price, language) })
+            : tr("Sold at {place}", { place: tr(place.name) }));
           continue;
         }
         const seasons = seasonsIn(stock);
@@ -253,7 +272,7 @@ export function transform(assets: DecodedAssets): EntryInput[] {
           ...(trade ? { trade } : price > 0 ? { price } : {}),
           ...(seasons ? { seasons } : {}),
         };
-        const source = { type: "shop" as const, shop: place.name, ...terms };
+        const source = { type: "shop" as const, shop: tr(place.name), ...terms };
         const line = { item: refTo(id)!, ...terms };
         item.data.sources.push(source);
         locationData.get(place.id)!.stock.push(line);
@@ -323,7 +342,7 @@ export function transform(assets: DecodedAssets): EntryInput[] {
     const fish: FishData = trap
       ? {
           trap, times: [], weather: "both", legendary: false,
-          places: [{ place: fields[4] === "ocean" ? "Crab pot in the ocean" : "Crab pot in fresh water", seasons: ALL_SEASONS }],
+          places: [{ place: tr(fields[4] === "ocean" ? "Crab pot in the ocean" : "Crab pot in fresh water"), seasons: ALL_SEASONS }],
         }
       : {
           trap,
@@ -340,7 +359,7 @@ export function transform(assets: DecodedAssets): EntryInput[] {
     item.data.fish = fish;
     for (const place of fish.places) {
       item.data.sources.push({ type: "fishing", place: place.place });
-      if (!place.place.startsWith("Ginger Island") && place.place !== "Pirate Cove") addSeasons(item, place.seasons);
+      if (!islandPlaces.has(place.place)) addSeasons(item, place.seasons);
     }
   }
 
@@ -378,16 +397,27 @@ export function transform(assets: DecodedAssets): EntryInput[] {
 
   // ---- Monster drops ----
 
-  for (const line of Object.values(table<string>("Data/Monsters"))) {
+  const localMonsters = assets[`Data/Monsters.${language}`] as Record<string, string> | null | undefined;
+  for (const [key, line] of Object.entries(table<string>("Data/Monsters"))) {
     const fields = line.split("/");
+    const monster = localMonsters?.[key]?.split("/")[14] || fields[14] || tr("Monster");
     const drops = (fields[6] ?? "").split(" ");
     for (let i = 0; i < drops.length; i += 2) {
       const item = draft(drops[i]);
-      if (item) addSource(item, { type: "monster", monster: fields[14] || "Monster" });
+      if (item) addSource(item, { type: "monster", monster });
     }
   }
 
   // ---- Recipes ----
+
+  const characters = table<RawCharacter>("Data/Characters");
+  const unlockText = (value: string): string | undefined => {
+    const [type, first, second] = value.trim().split(" ");
+    if (type === "default") return tr("Known from the start");
+    if (type === "f") return tr("{count} hearts with {name}", { count: second!, name: text(characters[first!]?.DisplayName) || first! });
+    if (type === "s") return tr("{skill} level {level}", { skill: tr(first!), level: second! });
+    return undefined;
+  };
 
   const tvWeeks = new Map<string, number>();
   for (const [week, line] of Object.entries(table<string>("Data/TV/CookingChannel"))) {
@@ -425,7 +455,7 @@ export function transform(assets: DecodedAssets): EntryInput[] {
       ingredients,
       yields: Number(yields) || 1,
       unlock: unlockText(fields[cooking ? 3 : 4] ?? "") ?? recipeShops.get(ownId)
-        ?? (tvWeek ? "The Queen of Sauce" : "Learned through an event, quest or special shop"),
+        ?? tr(tvWeek ? "The Queen of Sauce" : "Learned through an event, quest or special shop"),
       ...(tvWeek ? { tvWeek } : {}),
     };
     item.data.recipe = recipe;
@@ -435,6 +465,8 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   for (const [key, line] of Object.entries(table<string>("Data/CraftingRecipes"))) addRecipe(key, line, false);
 
   const out: EntryInput[] = [];
+  const seasonText = (season: Season) => tr(capitalize(SEASON_NAMES[season]!));
+  const dayText = (season: Season, day: number | string) => tr("{season} {day}", { season: seasonText(season), day });
 
   // ---- Community Center ----
 
@@ -442,11 +474,11 @@ export function transform(assets: DecodedAssets): EntryInput[] {
     const room = key.split("/")[0]!;
     const bundle = parseBundleLine(line);
     const id = `bundle:${key}`;
-    const name = `${bundle.displayName} Bundle`;
+    const name = bundleName(bundle.name, language);
     const items: BundleData["items"] = [];
     for (const { id: itemId, count, quality } of bundle.slots) {
       if (itemId === "-1") {
-        items.push({ name: moneyLabel(count), seasons: [] });
+        items.push({ name: moneyLabel(count, language), seasons: [] });
         continue;
       }
       const ref = looseRef(itemId, count);
@@ -457,8 +489,8 @@ export function transform(assets: DecodedAssets): EntryInput[] {
     }
     const reward = bundle.reward && refTo(bundle.reward.id, bundle.reward.count, bundle.reward.big);
     out.push({
-      id, kind: "bundle", name, subtitle: room, description: "",
-      keywords: `community center bundle ${room} ${items.map((i) => i.name).join(" ")}`,
+      id, kind: "bundle", name, subtitle: tr(room), description: "",
+      keywords: `community center bundle ${room} ${items.map((i) => i.name).join(" ")}${also("Community Center", room)}`,
       sprite: null,
       data: { room, needed: bundle.needed ?? items.length, items, ...(reward ? { reward } : {}) },
     });
@@ -468,7 +500,6 @@ export function transform(assets: DecodedAssets): EntryInput[] {
 
   const tastes = table<string>("Data/NPCGiftTastes");
   const tokens = (value: string | undefined) => (value ?? "").split(" ").filter((t) => t && t !== "0");
-  const characters = table<RawCharacter>("Data/Characters");
   for (const [npcId, raw] of Object.entries(characters)) {
     const season = seasonIndex(raw.BirthSeason);
     const notes = NPC_NOTES[npcId];
@@ -489,10 +520,10 @@ export function transform(assets: DecodedAssets): EntryInput[] {
     for (const token of personal[0]!) draft(token)?.data.lovedBy.push({ id, name });
     if (homeMap) dataFor(homeMap)?.residents.push({ id, name });
 
-    const birthday = `${capitalize(SEASON_NAMES[season]!)} ${raw.BirthDay}`;
+    const birthday = dayText(season, raw.BirthDay);
     out.push({
-      id, kind: "npc", name, subtitle: `Birthday: ${birthday}`, description: notes?.bio ?? "",
-      keywords: `villager character npc birthday ${birthday} ${home?.name ?? ""}`,
+      id, kind: "npc", name, subtitle: tr("Birthday: {day}", { day: birthday }), description: notes ? tr(notes.bio) : "",
+      keywords: `villager character npc birthday ${birthday} ${home?.name ?? ""}${also("villager", "character", "birthday")}`,
       sprite: { texture: `Portraits/${raw.TextureName ?? npcId}`, index: 0, width: 64, height: 64 },
       data: {
         birthday: { season, day: raw.BirthDay },
@@ -508,7 +539,7 @@ export function transform(assets: DecodedAssets): EntryInput[] {
           name: text(characters[other]?.DisplayName) || other,
           relation: text(relation),
         })),
-        schedule: parseSchedules(assets[`Characters/schedules/${npcId}`], placeName),
+        schedule: parseSchedules(assets[`Characters/schedules/${npcId}`], placeName, tr("Home")),
       },
     });
   }
@@ -516,12 +547,15 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   // ---- Events ----
 
   for (const event of EVENTS) {
-    const { id, name, description, icon, ...data } = event;
-    const when = `${capitalize(SEASON_NAMES[event.season]!)} ${event.start}${event.end > event.start ? `–${event.end}` : ""}`;
+    const { id, icon, name: englishName, description, ...rest } = event;
+    const name = tr(englishName);
+    const place = event.place && tr(event.place);
+    const data = { ...rest, ...(place ? { place } : {}), tips: event.tips.map((tip) => tr(tip)) };
+    const when = dayText(event.season, `${event.start}${event.end > event.start ? `–${event.end}` : ""}`);
     out.push({
-      id: `event:${id}`, kind: "event", name, description,
-      subtitle: event.place ? `${when} · ${event.place}` : when,
-      keywords: `${event.category} event ${when} ${event.place ?? ""}`,
+      id: `event:${id}`, kind: "event", name, description: tr(description),
+      subtitle: place ? `${when} · ${place}` : when,
+      keywords: `${event.category} event ${when} ${place ?? ""}${also(event.category, "event")}${language === "en" ? "" : ` ${englishName}`}`,
       sprite: draft(icon)?.sprite ?? null,
       data,
     });
@@ -532,9 +566,9 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   for (const place of LOCATIONS) {
     const data = locationData.get(place.id)!;
     out.push({
-      id: `location:${place.id}`, kind: "location", name: place.name, subtitle: place.region,
-      description: place.description, sprite: null, data,
-      keywords: `location place ${place.shops ? "shop store " : ""}${place.region} ${data.residents.map((r) => r.name).join(" ")}`,
+      id: `location:${place.id}`, kind: "location", name: tr(place.name), subtitle: tr(place.region),
+      description: tr(place.description), sprite: null, data,
+      keywords: `location place ${place.shops ? "shop store " : ""}${place.region} ${data.residents.map((r) => r.name).join(" ")}${also("location", ...(place.shops ? ["shop"] : []), place.region)}${language === "en" ? "" : ` ${place.name}`}`,
     });
   }
 
@@ -543,18 +577,23 @@ export function transform(assets: DecodedAssets): EntryInput[] {
   for (const [id, item] of drafts) {
     if (item.optional && item.data.sources.length === 0) continue;
     const { data } = item;
-    const note = ITEM_NOTES[item.name] ?? (data.sources.length === 0 ? CATEGORY_NOTES[data.category] : undefined);
-    if (note) data.sources.push({ type: "note", text: note });
+    const note = ITEM_NOTES[item.english] ?? (data.sources.length === 0 ? CATEGORY_NOTES[item.englishCategory] : undefined);
+    if (note) data.sources.push({ type: "note", text: tr(note) });
     const base = { id: `item:${id}`, name: item.name, description: item.description, sprite: item.sprite, data };
     out.push({
       ...base,
       kind: item.kind as "item" | "fish" | "crop" | "recipe",
-      subtitle: data.price > 0 ? `${data.category} · ${data.price}g` : data.category,
+      subtitle: data.price > 0 ? `${data.category} · ${gold(data.price, language)}` : data.category,
       keywords: [
         item.kind, data.category,
         data.recipe ? (data.recipe.cooking ? "cooking recipe" : "crafting recipe") : "",
         ...data.seasons.map((s) => SEASON_NAMES[s]),
         ...(data.fish?.places.map((p) => p.place) ?? []),
+        // The English name too: guides and wikis often use it.
+        ...(language === "en" ? [] : [
+          item.english, tr(item.kind), data.recipe ? tr(data.recipe.cooking ? "Cooking recipe" : "Crafting recipe") : "",
+          ...data.seasons.map(seasonText),
+        ]),
       ].join(" "),
     });
   }
@@ -593,17 +632,10 @@ function timeRanges(value: string): [number, number][] {
   return ranges.length === 1 && ranges[0]![0] <= 600 && ranges[0]![1] >= 2600 ? [] : ranges;
 }
 
-function unlockText(value: string): string | undefined {
-  const [type, first, second] = value.trim().split(" ");
-  if (type === "default") return "Known from the start";
-  if (type === "f") return `${second} hearts with ${first}`;
-  if (type === "s") return `${first} level ${second}`;
-  return undefined;
-}
-
 function parseSchedules(
   raw: unknown,
   placeName: (map: string) => string,
+  home: string,
 ): Record<string, ScheduleStop[] | string> {
   const out: Record<string, ScheduleStop[] | string> = {};
   if (raw === null || typeof raw !== "object") return out;
@@ -622,7 +654,7 @@ function parseSchedules(
       if (!time || !words[1]) continue; // NOT friendship…, MAIL…
       // Without a map name the character only moves within the same place.
       if (/^\d+$/.test(words[1])) continue;
-      const place = words[1] === "bed" ? "Home" : placeName(words[1]);
+      const place = words[1] === "bed" ? home : placeName(words[1]);
       if (stops.at(-1)?.place !== place) stops.push({ time: Number(time[1]), place });
     }
     if (stops.length > 0) out[key] = stops;

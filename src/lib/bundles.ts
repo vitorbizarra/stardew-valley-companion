@@ -1,5 +1,8 @@
 /** Community Center bundles, in the format shared by Data/Bundles and the save file. */
 import { CATEGORIES } from "../import/curated.ts";
+import { BUNDLES_PT } from "../i18n/content.pt-BR.ts";
+import { currentLanguage, fold, translate } from "../i18n/index.ts";
+import type { Language } from "../i18n/index.ts";
 import type { SavedBundle } from "./api.ts";
 import type { Entry, EntryOf, Ref } from "./types.ts";
 
@@ -36,7 +39,23 @@ export function parseBundleLine(line: string): BundleLine {
   };
 }
 
-export const moneyLabel = (amount: number): string => `${amount.toLocaleString("en-US")}g`;
+export const moneyLabel = (amount: number, language: Language): string =>
+  translate(language, "{amount}g", { amount: amount.toLocaleString(language === "en" ? "en-US" : language) });
+
+/** "Any gem", for slots, recipes and tastes that accept a whole category. */
+export function anyOf(category: string, language: Language): string {
+  const name = translate(language, category);
+  return translate(language, "Any {category}", { category: language === "en" ? name.toLowerCase() : name });
+}
+
+/** `name` is the game's English one: the save's own follows whatever language it was made in. */
+export function bundleName(name: string, language: Language): string {
+  const money = /^([\d,]+)g$/.exec(name);
+  const local = money
+    ? moneyLabel(Number(money[1]!.replaceAll(",", "")), language)
+    : (language === "pt-BR" && BUNDLES_PT[name]) || name;
+  return translate(language, "{name} Bundle", { name: local });
+}
 
 const itemEntryId = (id: string, big = false) => `item:${id.startsWith("(") ? id : `${big ? "(BC)" : "(O)"}${id}`}`;
 
@@ -56,7 +75,7 @@ export function bundleItemIds(saved: SavedBundle[]): string[] {
  * Slots keep the save's order and number, because donations refer to them by
  * position; an unknown item therefore stays, under its id.
  */
-export function farmBundles(saved: SavedBundle[], items: Entry[]): EntryOf<"bundle">[] {
+export function farmBundles(saved: SavedBundle[], items: Entry[], language: Language = currentLanguage()): EntryOf<"bundle">[] {
   const byId = new Map(items.map((entry) => [entry.id, entry]));
   const refTo = (id: string, count: number): Ref | undefined => {
     const entry = byId.get(id);
@@ -66,19 +85,19 @@ export function farmBundles(saved: SavedBundle[], items: Entry[]): EntryOf<"bund
     const room = key.split("/")[0]!;
     const bundle = parseBundleLine(line);
     const slots = bundle.slots.map(({ id, count, quality }) => {
-      if (id === "-1") return { name: moneyLabel(count), seasons: [] };
+      if (id === "-1") return { name: moneyLabel(count, language), seasons: [] };
       const category = CATEGORIES[id];
       const entry = byId.get(itemEntryId(id));
       return {
         ...(refTo(itemEntryId(id), count)
-          ?? { name: category ? `Any ${category.toLowerCase()}` : `Unknown item (${id})`, ...(count > 1 ? { count } : {}) }),
+          ?? { name: category ? anyOf(category, language) : translate(language, "Unknown item ({id})", { id }), ...(count > 1 ? { count } : {}) }),
         ...(quality ? { quality } : {}),
         seasons: entry && "seasons" in entry.data ? entry.data.seasons : [],
       };
     });
     const reward = bundle.reward && refTo(itemEntryId(bundle.reward.id, bundle.reward.big), bundle.reward.count);
     return {
-      id: `bundle:${key}`, kind: "bundle", name: `${bundle.name} Bundle`, subtitle: room, description: "",
+      id: `bundle:${key}`, kind: "bundle", name: bundleName(bundle.name, language), subtitle: translate(language, room), description: "",
       data: { room, needed: bundle.needed ?? slots.length, items: slots, ...(reward ? { reward } : {}) },
     };
   });
@@ -86,8 +105,8 @@ export function farmBundles(saved: SavedBundle[], items: Entry[]): EntryOf<"bund
 
 /** Every word must start a word of the bundle's name, room or items. */
 export function bundleMatches(bundle: EntryOf<"bundle">, query: string): boolean {
-  const split = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const split = (text: string) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const words = split(query);
-  const text = split([bundle.name, bundle.data.room, ...bundle.data.items.map((i) => i.name)].join(" "));
+  const text = split([bundle.name, bundle.subtitle, ...bundle.data.items.map((i) => i.name)].join(" "));
   return words.length > 0 && words.every((word) => text.some((t) => t.startsWith(word)));
 }

@@ -1,4 +1,5 @@
 /** NotificationService: decides what today is worth telling. Pure functions. */
+import { currentLanguage, t } from "../i18n/index.ts";
 import type { Settings } from "./api.ts";
 import { addDays, DAYS_PER_SEASON, formatTime, hasBirthday, isEventDay, queenOfSauceWeek, SEASONS, weekday } from "./calendar.ts";
 import type { EntryOf, GameDate } from "./types.ts";
@@ -23,7 +24,8 @@ export interface CalendarData {
   tvRecipes: EntryOf<"recipe">[];
 }
 
-const withArticle = (name: string) => (/^(Spirit's Eve|SquidFest)$/.test(name) ? name : `the ${name}`);
+/** "the Luau"; Portuguese needs no article. */
+const withArticle = (name: string) => (currentLanguage() !== "en" || /^(Spirit's Eve|SquidFest)$/.test(name) ? name : `the ${name}`);
 
 export function noticesFor(date: GameDate, data: CalendarData, settings: Settings): Notice[] {
   const enabled: Record<NoticeCategory, boolean> = {
@@ -42,8 +44,8 @@ export function noticesFor(date: GameDate, data: CalendarData, settings: Setting
   for (const npc of data.npcs) {
     if (hasBirthday(npc, date)) {
       add("birthday", npc.id, {
-        title: `Today is ${npc.name}'s birthday!`,
-        detail: "A birthday gift counts for 8 times the usual friendship.",
+        title: t("Today is {name}'s birthday!", { name: npc.name }),
+        detail: t("A birthday gift counts for 8 times the usual friendship."),
         entry: npc,
       });
     }
@@ -54,8 +56,8 @@ export function noticesFor(date: GameDate, data: CalendarData, settings: Setting
     const { opens, closes, place, category, end } = event.data;
     const hours = opens !== undefined && closes !== undefined ? `${formatTime(opens)} – ${formatTime(closes)}` : "";
     add(category, event.id, {
-      title: category === "festival" ? `Today is ${withArticle(event.name)}!` : event.name,
-      detail: [place, hours, end === date.day && event.data.start !== end ? "Last day" : ""].filter(Boolean).join(" · ")
+      title: category === "festival" ? t("Today is {name}!", { name: withArticle(event.name) }) : event.name,
+      detail: [place, hours, end === date.day && event.data.start !== end ? t("Last day") : ""].filter(Boolean).join(" · ")
         || event.description,
       entry: event,
     });
@@ -63,12 +65,13 @@ export function noticesFor(date: GameDate, data: CalendarData, settings: Setting
 
   const daysLeft = DAYS_PER_SEASON - date.day;
   if (daysLeft <= 2) {
-    const next = SEASONS[(date.season + 1) % 4];
+    const next = t(SEASONS[(date.season + 1) % 4]!);
     add("reminder", "season-end", {
-      title: daysLeft === 0 ? `Last day of ${SEASONS[date.season]}` : `${next} starts in ${daysLeft + 1} days`,
+      title: daysLeft === 0 ? t("Last day of {season}", { season: t(SEASONS[date.season]) })
+        : t("{season} starts in {days} days", { season: next, days: daysLeft + 1 }),
       detail: date.season === 3
-        ? "Clear space and plan your spring crops."
-        : `Harvest now: crops that do not grow in ${next} die overnight.`,
+        ? t("Clear space and plan your spring crops.")
+        : t("Harvest now: crops that do not grow in {season} die overnight.", { season: next }),
     });
   }
 
@@ -76,7 +79,7 @@ export function noticesFor(date: GameDate, data: CalendarData, settings: Setting
   for (const event of data.events) {
     if (event.data.category === "festival" && isEventDay(event, tomorrow) && !isEventDay(event, date)) {
       add("reminder", `tomorrow:${event.id}`, {
-        title: `Tomorrow: ${event.name}`,
+        title: t("Tomorrow: {name}", { name: event.name }),
         detail: event.data.tips[0] ?? event.description,
         entry: event,
       });
@@ -85,8 +88,8 @@ export function noticesFor(date: GameDate, data: CalendarData, settings: Setting
   for (const npc of data.npcs) {
     if (hasBirthday(npc, tomorrow)) {
       add("reminder", `tomorrow:${npc.id}`, {
-        title: `Tomorrow is ${npc.name}'s birthday`,
-        detail: `Loves ${npc.data.loves.slice(0, 3).map((gift) => gift.name).join(", ")}.`,
+        title: t("Tomorrow is {name}'s birthday", { name: npc.name }),
+        detail: t("Loves {gifts}.", { gifts: npc.data.loves.slice(0, 3).map((gift) => gift.name).join(", ") }),
         entry: npc,
       });
     }
@@ -96,16 +99,16 @@ export function noticesFor(date: GameDate, data: CalendarData, settings: Setting
   const recipe = week === undefined ? undefined : data.tvRecipes.find((r) => r.data.recipe?.tvWeek === week);
   if (recipe) {
     add("reminder", "queen-of-sauce", {
-      title: `On TV: ${recipe.name}`,
-      detail: "Watch The Queen of Sauce today to learn this recipe.",
+      title: t("On TV: {recipe}", { recipe: recipe.name }),
+      detail: t("Watch The Queen of Sauce today to learn this recipe."),
       entry: recipe,
     });
   }
   const dow = weekday(date.day);
   if (dow === "Fri" || dow === "Sun") {
     add("reminder", "traveling-cart", {
-      title: "The Traveling Cart is in town",
-      detail: "Cindersap Forest, north of the pond, until 8 pm.",
+      title: t("The Traveling Cart is in town"),
+      detail: t("Cindersap Forest, north of the pond, until 8 pm."),
     });
   }
 
