@@ -33,14 +33,49 @@ jobs:
       - run: rustup update stable --no-self-update
       - run: npm ci
       - run: npm test
-      - run: npm run tauri build
+      # The updater only accepts installers signed with this key. Losing it means
+      # that installed apps can no longer update.
+      - run: npm run tauri build -- --config src-tauri/tauri.release.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
       - run: cargo test --locked
         working-directory: src-tauri
 
+      - name: Collect the files
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $setup = "Stardew.Valley.Companion_${version}_x64-setup.exe"
+          New-Item -ItemType Directory release | Out-Null
+          $built = (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
+          Copy-Item -LiteralPath $built "release/$setup"
+          Copy-Item -LiteralPath "$built.sig" "release/$setup.sig"
+
+          $section = [regex]::Match((Get-Content CHANGELOG.md -Raw), "(?ms)^## $([regex]::Escape($version))\r?\n(.*?)(?=^## |\z)")
+          $notes = $section.Groups[1].Value.Trim()
+          if (-not $notes) { throw "CHANGELOG.md has no section for $version" }
+          $notes | Out-File notes.md
+
+          @{
+            version = $version
+            notes = $notes
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = (Get-Content "release/$setup.sig" -Raw).Trim()
+                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$setup"
+              }
+            }
+          } | ConvertTo-Json -Depth 5 | Out-File release/latest.json
+
+          $hash = (Get-FileHash "release/$setup" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $setup" | Out-File release/SHA256SUMS.txt -Encoding ascii
+          "SETUP=release/$setup" >> $env:GITHUB_ENV
+          "VERSION=$version" >> $env:GITHUB_ENV
+
       - name: Try the installer
         run: |
-          $setup = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
-          $run = Start-Process $setup -ArgumentList "/S" -Wait -PassThru
+          $run = Start-Process $env:SETUP -ArgumentList "/S" -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "The installer failed with code $($run.ExitCode)" }
           $app = "$env:LOCALAPPDATA/Stardew Valley Companion/stardew-companion.exe"
           if (-not (Test-Path $app)) { throw "The app was not installed at $app" }
@@ -48,14 +83,27 @@ jobs:
           Start-Sleep -Seconds 10
           if ($process.HasExited) { throw "The installed app closed with code $($process.ExitCode)" }
           Stop-Process -Id $process.Id
+          Start-Sleep -Seconds 2
+          Remove-Item $app
+
+      - name: Try updating from an older version
+        run: |
+          @{
+            version = "0.0.1"
+            plugins = @{ updater = @{
+              endpoints = @("http://127.0.0.1:8123/latest.json")
+              dangerousInsecureTransportProtocol = $true
+            } }
+          } | ConvertTo-Json -Depth 5 | Out-File old.json
+          npm run tauri build -- --no-bundle --config old.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/try-update.ts src-tauri/target/release/stardew-companion.exe $env:SETUP $env:VERSION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $setup = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
-          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-          "$hash  $($setup.Name.Replace(' ', '.'))" | Out-File SHA256SUMS.txt -Encoding ascii
-          gh release create $env:GITHUB_REF_NAME $setup.FullName SHA256SUMS.txt `
-            --draft --verify-tag --generate-notes --title "Stardew Valley Companion $env:GITHUB_REF_NAME"
+          gh release create $env:GITHUB_REF_NAME $env:SETUP release/latest.json release/SHA256SUMS.txt `
+            --draft --verify-tag --notes-file notes.md --title "Stardew Valley Companion $env:GITHUB_REF_NAME"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
