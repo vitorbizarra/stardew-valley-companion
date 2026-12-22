@@ -83,17 +83,33 @@ fn read_snapshot(id: &str, path: &Path) -> Result<Snapshot> {
     let xml = fs::read_to_string(path)?;
     let date =
         parse_date(&xml).ok_or_else(|| AppError::msg("the save file has no readable date"))?;
+    // The date matters more: without the full save the UI shows standard bundles.
+    let save = fs::read_to_string(path.with_file_name(id)).unwrap_or_default();
     Ok(Snapshot {
         source: Source::Save,
         date,
         farm: tag_text(&xml, "farmName"),
         farmer: tag_text(&xml, "name"),
         save_id: Some(id.to_owned()),
-        // The date matters more: without the full save the UI shows standard bundles.
-        bundles: fs::read_to_string(path.with_file_name(id))
-            .map(|save| parse_bundles(&save))
-            .unwrap_or_default(),
+        bundles: parse_bundles(&save),
+        spouse: parse_spouse(&xml),
+        raining: parse_raining(&save),
     })
+}
+
+/// Internal name of whoever is married to the player, or shares the house as a
+/// roommate. The `spouse` tag alone is not enough: it is also set while engaged.
+fn parse_spouse(xml: &str) -> Option<String> {
+    let spouse = tag_text(xml, "spouse")?;
+    let (_, rest) = section(xml, "friendshipData")?
+        .split_once(&format!("<key><string>{spouse}</string></key>"))?;
+    (tag_text(rest, "Status")? == "Married").then_some(spouse)
+}
+
+/// Whether it rains today in the valley; the island and the desert differ.
+fn parse_raining(xml: &str) -> Option<bool> {
+    let (_, valley) = section(xml, "locationWeather")?.split_once("<string>Default</string>")?;
+    tag_text(valley, "IsRaining")?.parse().ok()
 }
 
 fn parse_bundles(xml: &str) -> Vec<SavedBundle> {
@@ -219,6 +235,35 @@ mod tests {
         assert_eq!(bundles[0].donated, [true, false]);
         assert!(bundles[1].donated.is_empty());
         assert!(parse_bundles("<SaveGame><bundleData>").is_empty());
+    }
+
+    #[test]
+    fn reads_the_spouse_only_once_married() {
+        let xml = |status: &str| {
+            format!(
+                "<Farmer><friendshipData><item><key><string>Sam</string></key><value><Friendship>\
+                <Status>Friendly</Status></Friendship></value></item><item><key><string>Leah</string>\
+                </key><value><Friendship><Status>{status}</Status></Friendship></value></item>\
+                </friendshipData><spouse>Leah</spouse></Farmer>"
+            )
+        };
+        assert_eq!(parse_spouse(&xml("Married")).as_deref(), Some("Leah"));
+        assert_eq!(parse_spouse(&xml("Engaged")), None);
+        assert_eq!(parse_spouse("<Farmer/>"), None);
+    }
+
+    #[test]
+    fn reads_the_weather_of_the_valley() {
+        let place = |name: &str, rain: bool| {
+            format!("<item><key><string>{name}</string></key><value><IsRaining>{rain}</IsRaining></value></item>")
+        };
+        let xml = format!(
+            "<locationWeather>{}{}</locationWeather>",
+            place("Island", false),
+            place("Default", true)
+        );
+        assert_eq!(parse_raining(&xml), Some(true));
+        assert_eq!(parse_raining("<SaveGame/>"), None);
     }
 
     #[test]

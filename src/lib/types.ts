@@ -29,7 +29,7 @@ export interface NpcData {
   dislikes: Ref[];
   hates: Ref[];
   family: { name: string; relation: string }[];
-  /** Keyed like the game's files: `spring`, `Mon`, `fall_Mon`, `15`, `rain`… */
+  /** Keyed like the game's files: `spring`, `Mon`, `fall_Mon`, `15`, `rain`, `marriage_Mon`… */
   schedule: Record<string, ScheduleStop[] | string>;
 }
 

@@ -82,6 +82,35 @@ export function routineFor(
   return undefined;
 }
 
+/** Days a spouse still goes to work. The game keeps these in its code. */
+const WORK_DAYS: Record<string, readonly string[]> = {
+  Harvey: ["Tue", "Thu"],
+  Maru: ["Tue", "Thu"],
+  Penny: ["Tue", "Wed", "Fri"],
+};
+const DESERT_FESTIVAL = { season: 0, start: 15, end: 17 };
+
+/**
+ * Where the player's spouse goes, in the game's lookup order, or undefined on
+ * days spent at home. Rain cancels outings but not work.
+ */
+export function spouseRoutineFor(
+  npcId: string,
+  schedule: EntryOf<"npc">["data"]["schedule"],
+  date: GameDate,
+  raining: boolean | null,
+): ScheduleStop[] | undefined {
+  const dow = weekday(date.day);
+  const keys = [`marriage_${SEASONS[date.season].toLowerCase()}_${date.day}`];
+  if (date.season === DESERT_FESTIVAL.season && date.day >= DESERT_FESTIVAL.start && date.day <= DESERT_FESTIVAL.end) {
+    keys.unshift(`marriage_DesertFestival_${date.day - DESERT_FESTIVAL.start + 1}`, "marriage_DesertFestival");
+  }
+  if (WORK_DAYS[npcId]?.includes(dow)) keys.push("marriageJob");
+  else if (!raining) keys.push(`marriage_${dow}`);
+  const found = schedule[keys.find((key) => key in schedule) ?? ""];
+  return typeof found === "string" ? undefined : found;
+}
+
 /**
  * How many times a crop planted today can still be harvested, counting any
  * following seasons it survives.

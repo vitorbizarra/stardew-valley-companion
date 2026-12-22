@@ -21,6 +21,10 @@ export interface Snapshot {
   saveId: string | null;
   /** Empty when the save cannot tell. */
   bundles: SavedBundle[];
+  /** Internal name ("Leah") of whoever lives with the player as spouse or roommate. */
+  spouse: string | null;
+  /** Today's weather in the valley, or null when unknown. */
+  raining: boolean | null;
 }
 
 export interface GameState {
@@ -36,6 +40,8 @@ export interface Settings {
   readableFont: boolean;
   sourceMode: "auto" | "manual";
   saveSlot: string | null;
+  /** Used when the date is set by hand; a save knows by itself. */
+  spouse: string | null;
   gamePath: string | null;
   notifyBirthdays: boolean;
   notifyFestivals: boolean;

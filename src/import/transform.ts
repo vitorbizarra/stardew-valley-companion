@@ -105,7 +105,7 @@ const TYPE_LABELS: Record<string, string> = {
   Arch: "Artifact", Minerals: "Mineral", Ring: "Ring", Quest: "Quest item",
 };
 const SCHEDULE_KEY =
-  /^(?:(?:spring|summer|fall|winter)(?:_(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+))?|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+|rain)$/;
+  /^(?:(?:spring|summer|fall|winter)(?:_(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+))?|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d+|rain|marriage\w+)$/;
 
 export function transform(assets: DecodedAssets, language: Language = "en"): EntryInput[] {
   const tr = (value: string, vars?: Record<string, string | number>) => translate(language, value, vars);
@@ -539,7 +539,7 @@ export function transform(assets: DecodedAssets, language: Language = "en"): Ent
           name: text(characters[other]?.DisplayName) || other,
           relation: text(relation),
         })),
-        schedule: parseSchedules(assets[`Characters/schedules/${npcId}`], placeName, tr("Home")),
+        schedule: parseSchedules(assets[`Characters/schedules/${npcId}`], placeName, tr("Home"), placeName("FarmHouse")),
       },
     });
   }
@@ -636,6 +636,8 @@ function parseSchedules(
   raw: unknown,
   placeName: (map: string) => string,
   home: string,
+  /** Home for someone who married the player. */
+  farmHouse: string,
 ): Record<string, ScheduleStop[] | string> {
   const out: Record<string, ScheduleStop[] | string> = {};
   if (raw === null || typeof raw !== "object") return out;
@@ -654,7 +656,7 @@ function parseSchedules(
       if (!time || !words[1]) continue; // NOT friendship…, MAIL…
       // Without a map name the character only moves within the same place.
       if (/^\d+$/.test(words[1])) continue;
-      const place = words[1] === "bed" ? home : placeName(words[1]);
+      const place = words[1] === "bed" ? (key.startsWith("marriage") ? farmHouse : home) : placeName(words[1]);
       if (stops.at(-1)?.place !== place) stops.push({ time: Number(time[1]), place });
     }
     if (stops.length > 0) out[key] = stops;

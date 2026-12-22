@@ -5,7 +5,7 @@ import { Icon } from "../components/Icon.tsx";
 import { Facts, KIND_LABELS, Loading, Panel, RefLink, RefList, SeasonTags, Slot, Tag } from "../components/ui.tsx";
 import { gold, t, tData } from "../i18n/index.ts";
 import type { Message } from "../i18n/index.ts";
-import { formatDay, formatSeasons, formatTime, routineFor } from "../lib/calendar.ts";
+import { formatDay, formatSeasons, formatTime, routineFor, spouseRoutineFor } from "../lib/calendar.ts";
 import { useCompanion, useEntriesById } from "../lib/store.tsx";
 import type { Entry, EntryOf, ItemData, ItemSource, Ref } from "../lib/types.ts";
 import { FISH_WEATHER, fishHours } from "./Fishing.tsx";
@@ -56,16 +56,19 @@ function RefPanel({ title, refs }: { title: Message; refs: Ref[] }) {
 }
 
 function NpcDetails({ npc }: { npc: EntryOf<"npc"> }) {
-  const { date } = useCompanion();
+  const { date, game } = useCompanion();
   const { data } = npc;
-  const routine = date ? routineFor(data.schedule, date) : undefined;
+  const { spouse, raining } = game.snapshot ?? { spouse: null, raining: null };
+  const married = npc.id === `npc:${spouse}`;
+  const routine = !date ? undefined
+    : married ? spouseRoutineFor(spouse!, data.schedule, date, raining) : routineFor(data.schedule, date);
   return (
     <>
       <Facts
         rows={[
           [t("Birthday"), formatDay(data.birthday)],
-          [t("Lives at"), data.home && <RefLink to={data.home} />],
-          [t("Romance"), t(data.romance ? "Can be married" : "Friendship only")],
+          [t("Lives at"), married ? tData("Your farmhouse") : data.home && <RefLink to={data.home} />],
+          [t("Romance"), t(married ? (data.romance ? "Your spouse" : "Lives with you") : data.romance ? "Can be married" : "Friendship only")],
           [t("Family"), data.family.length > 0 ? data.family.map((f) => (f.relation ? `${f.name} (${f.relation})` : f.name)).join(", ") : undefined],
         ]}
       />
@@ -82,10 +85,11 @@ function NpcDetails({ npc }: { npc: EntryOf<"npc"> }) {
               ))}
             </ul>
             <p className="mt-1 text-[0.9em] text-ink-soft">
+              {married && raining === null && `${t("In rain, {name} only leaves home to work.", { name: npc.name })} `}
               {t("Times are when {name} sets off. Rain, festivals, friendship and story events can change this.", { name: npc.name })}
             </p>
           </>
-        ) : <p>{data.home ? t("{name} usually stays at home.", { name: npc.name }) : t("No routine is known.")}</p>}
+        ) : <p>{married ? t("{name} stays at home or around the farm today.", { name: npc.name }) : data.home ? t("{name} usually stays at home.", { name: npc.name }) : t("No routine is known.")}</p>}
       </Panel>
       <Panel title={t("Friendship")}>
         <Facts
@@ -125,8 +129,9 @@ function EventDetails({ event }: { event: EntryOf<"event"> }) {
 }
 
 function LocationDetails({ location }: { location: EntryOf<"location"> }) {
-  const { date, knowledge, showOnMap } = useCompanion();
+  const { date, game, knowledge, showOnMap } = useCompanion();
   const { data } = location;
+  const residents = data.residents.filter((npc) => npc.id !== `npc:${game.snapshot?.spouse}`);
   const stockNow = data.stock.filter((s) => !date || !s.seasons || s.seasons.includes(date.season));
   return (
     <>
@@ -136,7 +141,7 @@ function LocationDetails({ location }: { location: EntryOf<"location"> }) {
           <Icon name="map" size={16} /> {t("Show on map")}
         </button>
       )}
-      <RefPanel title="Lives here" refs={data.residents} />
+      <RefPanel title="Lives here" refs={residents} />
       {stockNow.length > 0 && (
         <Panel title={t(date ? "Sold this season" : "Sold here")}>
           <ul>

@@ -70,6 +70,8 @@ pub struct Settings {
     pub source_mode: SourceMode,
     /// Save folder name; `None` follows the most recently written save.
     pub save_slot: Option<String>,
+    /// Who the player is married to; used when the date is set by hand.
+    pub spouse: Option<String>,
     /// Overrides automatic detection of the game folder.
     pub game_path: Option<String>,
     pub notify_birthdays: bool,
@@ -88,6 +90,7 @@ impl Default for Settings {
             readable_font: false,
             source_mode: SourceMode::Auto,
             save_slot: None,
+            spouse: None,
             game_path: None,
             notify_birthdays: true,
             notify_festivals: true,

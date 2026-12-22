@@ -10,7 +10,7 @@ use crate::error::Result;
 
 const SCHEMA_VERSION: i64 = 1;
 /// Bump whenever `resources/seed*.json` changes.
-const SEED_VERSION: &str = "2";
+const SEED_VERSION: &str = "3";
 
 fn seed_json(language: Language) -> &'static str {
     match language {

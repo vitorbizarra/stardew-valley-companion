@@ -57,7 +57,7 @@ function saveLabel(save: SaveSlot): string {
 }
 
 function DateSettings() {
-  const { settings, updateSettings, game, reportError } = useCompanion();
+  const { settings, updateSettings, game, calendar, reportError } = useCompanion();
   const [saves, setSaves] = useState<SaveSlot[]>([]);
   useEffect(() => {
     api.listSaves().then(setSaves, reportError);
@@ -68,7 +68,23 @@ function DateSettings() {
         label={t("Date source")} value={settings.sourceMode} onChange={(sourceMode) => void updateSettings({ sourceMode })}
         options={[{ value: "auto", label: t("Follow my game") }, { value: "manual", label: t("Set by hand") }]}
       />
-      {settings.sourceMode === "manual" ? <div className="mt-2"><DateEditor /></div> : (
+      {settings.sourceMode === "manual" ? (
+        <div className="mt-2 flex flex-col gap-2">
+          <DateEditor />
+          <label className="block">
+            {t("Lives with you")}
+            <select
+              className="field" value={settings.spouse ?? ""}
+              onChange={(e) => void updateSettings({ spouse: e.target.value || null })}
+            >
+              <option value="">{t("Nobody")}</option>
+              {calendar.npcs.filter((npc) => npc.data.romance || npc.id === "npc:Krobus").map((npc) => (
+                <option key={npc.id} value={npc.id.slice("npc:".length)}>{npc.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
         <>
           <label className="mt-2 block">
             {t("Farm")}

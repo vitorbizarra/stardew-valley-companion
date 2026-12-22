@@ -53,6 +53,10 @@ pub struct Snapshot {
     pub save_id: Option<String>,
     /// Empty when the source cannot tell.
     pub bundles: Vec<SavedBundle>,
+    /// Internal name of the character who lives with the player.
+    pub spouse: Option<String>,
+    /// Today's weather in the valley, when known.
+    pub raining: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -74,6 +78,7 @@ struct ManualProvider<'a>(&'a PlayerDb);
 
 impl GameStateProvider for ManualProvider<'_> {
     fn read(&mut self) -> Result<Option<Snapshot>> {
+        let spouse = self.0.settings()?.spouse;
         Ok(self.0.manual_date()?.map(|date| Snapshot {
             source: Source::Manual,
             date,
@@ -81,6 +86,8 @@ impl GameStateProvider for ManualProvider<'_> {
             farmer: None,
             save_id: None,
             bundles: Vec::new(),
+            spouse,
+            raining: None,
         }))
     }
 }

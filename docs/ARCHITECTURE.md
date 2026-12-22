@@ -89,7 +89,8 @@ Both are in `%APPDATA%\com.stardewcompanion.overlay`.
   "Pause when game window is inactive" option.
 - **Community Center**: without a save (date set by hand, or a multiplayer guest) only the standard
   bundles are known. Donations made today show up after sleeping, so the player can tick them early.
-- **Routines** ignore marriage, hearts and story events, so the UI says they can change.
+- **Routines** ignore hearts and story events, so the UI says they can change. For the player's spouse
+  the save tells who it is and whether it rains; where they stand on the farm is decided while playing.
 - **Maps**: only the two world maps, with the standard farm and without changes the player unlocks
   (the movie theater, island upgrades). There are no close-ups of each area.
 

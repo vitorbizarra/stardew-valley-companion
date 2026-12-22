@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Settings } from "../src/lib/api.ts";
-import { addDays, dayNumber, formatTime, harvestsLeft, queenOfSauceWeek, routineFor, weekday } from "../src/lib/calendar.ts";
+import { addDays, dayNumber, formatTime, harvestsLeft, queenOfSauceWeek, routineFor, spouseRoutineFor, weekday } from "../src/lib/calendar.ts";
 import { noticesFor, upcoming } from "../src/lib/notices.ts";
 import type { CalendarData } from "../src/lib/notices.ts";
 import type { Entry, EntryOf, GameDate, Season } from "../src/lib/types.ts";
@@ -67,6 +67,26 @@ test("every villager's routine resolves on every day", () => {
     for (let i = 0; i < 112; i++) {
       assert.ok(routineFor(npc.data.schedule, addDays(at(0, 1), i))?.length, `${npc.name}, day ${i + 1}`);
     }
+  }
+});
+
+test("a spouse goes out, works or stays home", () => {
+  const routine = (name: string, date: GameDate, raining: boolean | null = false) =>
+    spouseRoutineFor(name, data.npcs.find((n) => n.id === `npc:${name}`)!.data.schedule, date, raining);
+  assert.deepEqual(routine("Leah", at(3, 1)), [
+    { time: 830, place: "Cindersap Forest" }, { time: 1730, place: "Your farmhouse" },
+  ]);
+  assert.equal(routine("Leah", at(3, 1), true), undefined);
+  assert.equal(routine("Leah", at(3, 2)), undefined);
+  // Work goes on in the rain, on workdays only.
+  assert.equal(routine("Harvey", at(3, 2), true)?.[0]?.place, "Harvey's Clinic");
+  assert.equal(routine("Harvey", at(3, 3)), undefined);
+  assert.ok(routine("Leah", at(0, 15))?.some((stop) => stop.place === "Calico Desert"));
+  assert.equal(routine("Leah", at(0, 16)), undefined);
+  assert.ok(routine("Emily", at(2, 15), true)?.some((stop) => stop.place === "Oasis"));
+  assert.equal(routine("Krobus", at(3, 1)), undefined);
+  for (const npc of data.npcs.filter((n) => n.data.romance)) {
+    assert.ok(routine(npc.id.slice(4), at(3, 1))?.length, `${npc.name} has a Monday outing`);
   }
 });
 
