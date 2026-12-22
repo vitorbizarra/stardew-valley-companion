@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ASSETS } from "../import/assets.ts";
+import { UI_SPRITES } from "../import/icons.ts";
 import { MAP_SPRITES } from "../import/maps.ts";
 import { transform } from "../import/transform.ts";
 import { api } from "./api.ts";
@@ -43,6 +44,8 @@ interface Companion {
   /** The bundles of the farm being followed, or null without a save. */
   farmBundles: EntryOf<"bundle">[] | null;
   knowledge: KnowledgeStatus | null;
+  /** Whether the game's interface art was imported, by this version of the app. */
+  gameArt: boolean;
   /** Grows after each import, so views reload their entries. */
   revision: number;
   importing: boolean;
@@ -164,7 +167,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     setImporting(true);
     try {
       const { assets, gameVersion } = await api.decodeGameAssets(ASSETS);
-      await api.applyImport(transform(assets), MAP_SPRITES, gameVersion);
+      await api.applyImport(transform(assets), { ...MAP_SPRITES, ...UI_SPRITES }, gameVersion);
       entryCache.clear();
       setRevision((n) => n + 1);
       setKnowledge(await api.knowledgeStatus());
@@ -222,6 +225,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     updateDocument("dismissedNotices", (ids) => [...ids.filter((i) => i !== id), id].slice(-MAX_DISMISSED));
   }, [updateDocument]);
 
+  const gameArt = knowledge?.source === "game" && !knowledge.importAvailable;
   const date = game.snapshot?.date ?? null;
   const notices = useMemo(
     () => (date ? noticesFor(date, calendar, settings) : []).filter((n) => !documents.dismissedNotices.includes(n.id)),
@@ -244,7 +248,7 @@ function LoadedProvider({ boot, children }: { boot: Boot; children: ReactNode })
     <CompanionContext
       value={{
         game, date, settings, updateSettings, setManualDate, documents, updateDocument, togglePin, notices, dismissNotice,
-        calendar, farmBundles: ownBundles, knowledge, revision, importing, importGame, refreshKnowledge,
+        calendar, farmBundles: ownBundles, knowledge, gameArt, revision, importing, importGame, refreshKnowledge,
         route: history.at(-1)!, canGoBack: history.length > 1, goTo, openEntry, showOnMap, goBack,
         error, reportError, clearError,
       }}

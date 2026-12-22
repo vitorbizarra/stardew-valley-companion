@@ -27,7 +27,7 @@ pub fn find_game(override_path: Option<&str>) -> Option<PathBuf> {
 }
 
 /// Bump when what `src/import/` produces changes, so existing installs re-import.
-const IMPORT_VERSION: u32 = 2;
+const IMPORT_VERSION: u32 = 5;
 
 /// Changes whenever a game update rewrites its item data.
 pub fn fingerprint(game: &Path) -> Option<String> {

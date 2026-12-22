@@ -72,7 +72,7 @@ export function Home() {
       <Panel title="Today">
         <ul className="flex flex-col gap-2">
           {minor.map((notice) => <MinorNotice key={notice.id} notice={notice} />)}
-          <li className="flex gap-2"><Icon name="crop" /><span>{SEASONS[date.season]}: {SEASON_NOTES[date.season]}</span></li>
+          <li className="flex gap-2"><Icon name="crop" size={32} /><span>{SEASONS[date.season]}: {SEASON_NOTES[date.season]}</span></li>
         </ul>
       </Panel>
 
@@ -131,7 +131,7 @@ function MinorNotice({ notice }: { notice: Notice }) {
   const { openEntry, dismissNotice } = useCompanion();
   return (
     <li className="flex items-start gap-2">
-      <Icon name={NOTICE_ICONS[notice.category]} />
+      <Icon name={NOTICE_ICONS[notice.category]} size={32} />
       <span className="min-w-0 flex-1">
         {notice.entry
           ? <button className="link" onClick={() => openEntry(notice.entry!.id)}>{notice.title}</button>
@@ -139,7 +139,7 @@ function MinorNotice({ notice }: { notice: Notice }) {
         <span className="block text-[0.9em] text-ink-soft">{notice.detail}</span>
       </span>
       <button aria-label={`Dismiss: ${notice.title}`} title="Dismiss" onClick={() => dismissNotice(notice.id)}>
-        <Icon name="close" size={16} />
+        <Icon name="close" size={24} />
       </button>
     </li>
   );
@@ -165,7 +165,7 @@ function Objectives() {
           <li key={goal.id} className="flex items-center gap-2 py-0.5">
             <label className="flex min-w-0 flex-1 items-center gap-2">
               <input
-                type="checkbox" className="size-5 shrink-0 accent-leaf" checked={goal.done}
+                type="checkbox" className="check size-5 shrink-0 accent-leaf" checked={goal.done}
                 onChange={() => updateDocument("objectives", (all) =>
                   all.map((o) => (o.id === goal.id ? { ...o, done: !o.done } : o)))}
               />
@@ -175,7 +175,7 @@ function Objectives() {
               aria-label={`Remove: ${goal.text}`} title="Remove"
               onClick={() => updateDocument("objectives", (all) => all.filter((o) => o.id !== goal.id))}
             >
-              <Icon name="close" size={16} />
+              <Icon name="close" size={24} />
             </button>
           </li>
         ))}

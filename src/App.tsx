@@ -33,7 +33,7 @@ const PAGES: { page: Page; label: string; icon: IconName; view: () => ReactNode 
 ];
 
 export function App() {
-  const { settings, route, canGoBack, goTo, goBack, error, clearError, reportError } = useCompanion();
+  const { settings, gameArt, route, canGoBack, goTo, goBack, error, clearError, reportError } = useCompanion();
   const [searching, setSearching] = useState(false);
   const [clickThrough, setClickThrough] = useState(false);
   const main = useRef<HTMLElement>(null);
@@ -41,6 +41,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("readable-font", settings.readableFont);
   }, [settings.readableFont]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("game-art", gameArt);
+  }, [gameArt]);
 
   useEffect(() => {
     const unlisten = listen<boolean>("click-through", (event) => setClickThrough(event.payload));
@@ -85,7 +89,7 @@ export function App() {
                 className={`btn h-11 min-h-8 shrink px-0 ${route.page === page ? "btn-on" : ""}`}
                 onClick={() => goTo(page)}
               >
-                <Icon name={icon} size={24} accent={route.page === page ? "#fff6da" : "#e29a3c"} />
+                <Icon name={icon} size={32} accent={route.page === page ? "#fff6da" : "#e29a3c"} />
               </button>
             ))}
           </nav>
@@ -93,18 +97,18 @@ export function App() {
             {error && (
               <div role="alert" className="mb-3 flex items-start justify-between gap-2 border-3 border-berry bg-[#ffd9c0] p-2">
                 <span className="select-text">{error}</span>
-                <button aria-label="Dismiss error" onClick={clearError}><Icon name="close" /></button>
+                <button aria-label="Dismiss error" onClick={clearError}><Icon name="close" size={24} /></button>
               </div>
             )}
             {canGoBack && (
-              <button className="btn mb-3 text-[0.85em]" onClick={goBack}><Icon name="back" size={16} /> Back</button>
+              <button className="btn mb-3 text-[0.85em]" onClick={goBack}><Icon name="back" size={24} /> Back</button>
             )}
             {route.entryId ? <EntryPage key={route.entryId} id={route.entryId} /> : <View />}
           </main>
         </div>
         <div
           aria-hidden="true" title="Resize"
-          className="absolute -right-1 -bottom-1 size-4 cursor-nwse-resize border-r-4 border-b-4 border-straw"
+          className="resize-grip absolute -right-1 -bottom-1 size-4 cursor-nwse-resize border-r-4 border-b-4 border-straw"
           onMouseDown={() => { getCurrentWindow().startResizeDragging("SouthEast").catch(reportError); }}
         />
         {searching && <SearchPalette onClose={() => setSearching(false)} />}

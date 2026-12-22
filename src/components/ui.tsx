@@ -27,7 +27,7 @@ export function Sprite({ id, kind, size = 32 }: { id: string; kind?: Kind; size?
   const [missing, setMissing] = useState<string | null>(null);
   const fallback = kind ?? (id.split(":")[0] as Kind);
   if (knowledge?.source !== "game" || missing === key || fallback === "location" || fallback === "bundle") {
-    return <Icon name={KIND_ICONS[fallback]} size={Math.round(size * 0.8)} />;
+    return <Icon name={KIND_ICONS[fallback]} size={size} />;
   }
   return (
     <img
@@ -143,7 +143,7 @@ export function Check({ label, checked, disabled = false, onChange }: {
     <label className={`flex items-center gap-2 py-0.5 ${disabled ? "" : "cursor-pointer"}`}>
       <input
         type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)}
-        className="size-5 shrink-0 accent-leaf"
+        className="check size-5 shrink-0 accent-leaf"
       />
       {label}
     </label>

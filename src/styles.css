@@ -59,6 +59,7 @@
 }
 
 @layer components {
+  .plaque { background-color: var(--color-parchment); border: 3px solid var(--color-wood-dark); }
   /* Square corners notched by one "pixel", built from hard shadows. */
   .wood-frame {
     margin: 6px;
@@ -128,6 +129,87 @@
   }
   .link { color: var(--color-leaf-dark); text-decoration: underline; text-underline-offset: 3px; font-family: inherit; text-align: left; }
   .link:hover { color: var(--color-berry); }
+}
+
+/* With the game's own art. Boxes are cut in nine and stretched, as the game
+   does. Unlayered, so these win over the drawn look above and over utilities.
+   Art pixels are 2 screen pixels, 3 for the window's edge. */
+.game-art {
+  --color-ink: #56160c;
+  --color-ink-soft: #7f3d17;
+  --color-parchment: #ffd789;
+  --color-parchment-deep: #ffd789;
+  --color-parchment-line: #dc7b05;
+  --color-wood: #b14e05;
+  --color-wood-dark: #5b2b2a;
+
+  .wood-frame, .parchment, .panel, .btn, .plaque, .field, .slot {
+    background: none;
+    box-shadow: none;
+    border-style: solid;
+    border-color: transparent;
+    image-rendering: pixelated;
+  }
+  .wood-frame {
+    margin: 0;
+    height: 100%;
+    padding: 0;
+    border-width: 18px;
+    border-image: url("http://sprite.localhost/ui%3Awindow") 6 fill / 18px;
+  }
+  .parchment, .panel {
+    border-width: 12px;
+    border-image: url("http://sprite.localhost/ui%3Awindow") 6 fill / 12px;
+  }
+  .panel { padding: 4px; }
+  main.parchment { border: 0; border-image: none; padding: 4px 8px 12px 4px; }
+  .btn, .plaque, .field {
+    border-width: 6px;
+    border-image: url("http://sprite.localhost/ui%3Abutton") 3 fill / 6px;
+  }
+  .btn { padding: 1px 6px 3px; color: var(--color-ink); }
+  .btn:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-on, .btn-primary { border-image-source: url("http://sprite.localhost/ui%3AbuttonOn"); }
+  nav .btn { padding: 0; }
+  header .btn { height: 36px; min-width: 40px; }
+  .resize-grip { right: -18px; bottom: -18px; border-color: transparent; }
+  .btn-bare { border: 0; border-image: none; padding: 0; }
+  .plaque { padding: 0 6px 2px; }
+  .field { padding: 0 4px; }
+  .field::placeholder { color: var(--color-ink-soft); }
+  /* `fill` would cover the arrow. */
+  select.field {
+    appearance: none;
+    padding-right: 28px;
+    background: url("http://sprite.localhost/ui%3AdropDown") right 2px center / 22px 24px no-repeat padding-box #ffd789;
+    border-image-slice: 3;
+  }
+  .slot {
+    border-width: 4px;
+    border-image: url("http://sprite.localhost/ui%3Aslot") 8 fill / 4px;
+  }
+  .check {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    background: url("http://sprite.localhost/ui%3Aunchecked") 0 0 / 100% 100%;
+    image-rendering: pixelated;
+  }
+  .check:checked { background-image: url("http://sprite.localhost/ui%3Achecked"); }
+  .check:disabled { opacity: 0.6; }
+
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track {
+    background: none;
+    border: 4px solid transparent;
+    border-image: url("http://sprite.localhost/ui%3AscrollTrack") 2 fill / 4px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: none;
+    border: 4px solid transparent;
+    border-image: url("http://sprite.localhost/ui%3AscrollThumb") 2 fill / 4px;
+  }
+  ::-webkit-scrollbar-corner { background: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
